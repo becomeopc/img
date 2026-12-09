@@ -50,4 +50,4 @@ GUI 内置 CLI 可在「设置 → 关于与更新 → 添加终端命令」建�
 
 截图和剪贴板依赖平台工具与权限。Linux 需要可用的截图／剪贴板工具，Windows 截图为 PowerShell 全屏方式。macOS 屏幕录制或通知权限由系统管理；通知被拒绝时仍可查看应用队列。
 
-当前本地 GUI 安装包是开发签名，尚未 Apple 公证。正式签名、真实云上传和部分原生桌面交互验收仍待完成。查看[当前验收记录](https://github.com/liyown/img/blob/main/stability-qa.md)，或在 [GitHub Issues](https://github.com/liyown/img/issues)反馈可复现问题。
+当前本地 GUI 安装包是开发签名，尚未 Apple 公证。正式签名、真实云上传和部分原生桌面交互验收仍待完成。查看[当前验收记录](https://github.com/becomeopc/img/blob/main/stability-qa.md)，或在 [GitHub Issues](https://github.com/becomeopc/img/issues)反馈可复现问题。

@@ -8,7 +8,7 @@ const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../dist',
 );
-const origin = 'https://liyown.github.io';
+const origin = 'https://becomeopc.github.io';
 const base = '/img/';
 async function walk(dir) {
   const files = [];

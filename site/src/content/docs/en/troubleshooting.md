@@ -50,4 +50,4 @@ The GUI can add its bundled CLI through Settings → About and updates → Add t
 
 Screenshots and clipboard access depend on platform tools and permissions. Linux requires suitable screenshot and clipboard utilities; Windows uses PowerShell for full-screen capture. macOS manages screen-recording and notification permissions. If notifications are denied, results remain available in the queue.
 
-The local GUI package uses development signing and is not Apple-notarized. Formal signing, real cloud uploads, and some native desktop interactions still need acceptance. Read the [acceptance record](https://github.com/liyown/img/blob/main/stability-qa.md), or report reproducible issues on [GitHub](https://github.com/liyown/img/issues).
+The local GUI package uses development signing and is not Apple-notarized. Formal signing, real cloud uploads, and some native desktop interactions still need acceptance. Read the [acceptance record](https://github.com/becomeopc/img/blob/main/stability-qa.md), or report reproducible issues on [GitHub](https://github.com/becomeopc/img/issues).

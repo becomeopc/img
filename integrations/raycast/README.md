@@ -1,13 +1,13 @@
 # img Uploader — Raycast Extension
 
-Upload images to your configured [img](https://github.com/liyown/img) host directly from Raycast.
+Upload images to your configured [img](https://github.com/becomeopc/img) host directly from Raycast.
 
 ## Requirements
 
 `img` must be installed and configured:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/liyown/img/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/becomeopc/img/main/install.sh | sh
 img init   # configure your provider
 ```
 

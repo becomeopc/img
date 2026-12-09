@@ -1,8 +1,8 @@
 export type Locale = 'zh' | 'en';
 export const site = {
-  origin: 'https://liyown.github.io',
+  origin: 'https://becomeopc.github.io',
   base: '/img/',
-  repository: 'https://github.com/liyown/img',
+  repository: 'https://github.com/becomeopc/img',
   productCommit: '53d02de',
   verified: '2026-09-08',
   gaId: import.meta.env.PUBLIC_GA_MEASUREMENT_ID?.trim() ?? '',

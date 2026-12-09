@@ -48,7 +48,7 @@ order: 2
 
 全局快捷键可修改或关闭。快捷批次顺序执行，不会顺带上传尚未手动提交的图片。未设置默认源时保留导入内容并打开存储设置；取消截图不创建任务。每批结束后发送一条结果通知。
 
-Windows / Linux 使用 Ctrl+Alt+U 和 Ctrl+Alt+S。Windows 支持区域截图与托盘；Linux Wayland 使用桌面门户，快捷键取决于 GlobalShortcuts 支持，托盘取决于 StatusNotifier。macOS 提供菜单栏后台入口。各平台验收边界见[迭代记录](https://github.com/liyown/img/blob/main/docs/iteration-0.4.md)。
+Windows / Linux 使用 Ctrl+Alt+U 和 Ctrl+Alt+S。Windows 支持区域截图与托盘；Linux Wayland 使用桌面门户，快捷键取决于 GlobalShortcuts 支持，托盘取决于 StatusNotifier。macOS 提供菜单栏后台入口。各平台验收边界见[迭代记录](https://github.com/becomeopc/img/blob/main/docs/iteration-0.4.md)。
 
 ## 安装、终端命令与更新
 

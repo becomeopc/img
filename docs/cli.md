@@ -346,7 +346,7 @@ img completion fish      # img completion fish > ~/.config/fish/completions/img.
 在文档仓库里自动把本地图片路径转 CDN URL：
 
 ```yaml
-- uses: liyown/img@v0.4.0
+- uses: becomeopc/img@v0.4.0
   with:
     provider-type: s3
     s3-endpoint: https://ACCOUNT.r2.cloudflarestorage.com
@@ -366,13 +366,13 @@ img completion fish      # img completion fish > ~/.config/fish/completions/img.
 仓库包含配套 Skill：[skills/img-uploader](../skills/img-uploader)。
 
 ```sh
-npx skills add liyown/img --skill img-uploader
+npx skills add becomeopc/img --skill img-uploader
 ```
 
 为 Codex 全局非交互安装：
 
 ```sh
-npx skills add liyown/img --skill img-uploader --agent codex --global --yes
+npx skills add becomeopc/img --skill img-uploader --agent codex --global --yes
 ```
 
 ---

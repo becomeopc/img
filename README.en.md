@@ -3,15 +3,15 @@
   <h1>img</h1>
   <p><strong>Image hosting management and image tools</strong></p>
   <p>Manage your own image storage, edit images, and bring the links back to your documents.<br>Native desktop app, standalone CLI, and Agent Skill for macOS, Windows, and Linux.</p>
-  <p><a href="https://liyown.github.io/img/en/install/#gui"><strong>Download desktop</strong></a> · <a href="https://liyown.github.io/img/en/install/#cli">Download CLI</a> · <a href="https://liyown.github.io/img/en/">Website</a> · <a href="https://liyown.github.io/img/en/docs/">Docs</a> · <a href="README.md">中文</a></p>
+  <p><a href="https://becomeopc.github.io/img/en/install/#gui"><strong>Download desktop</strong></a> · <a href="https://becomeopc.github.io/img/en/install/#cli">Download CLI</a> · <a href="https://becomeopc.github.io/img/en/">Website</a> · <a href="https://becomeopc.github.io/img/en/docs/">Docs</a> · <a href="README.md">中文</a></p>
 
-[![Desktop release](https://github.com/liyown/img/actions/workflows/desktop-release.yml/badge.svg)](https://github.com/liyown/img/actions/workflows/desktop-release.yml)
-[![CLI release](https://github.com/liyown/img/actions/workflows/release.yml/badge.svg)](https://github.com/liyown/img/actions/workflows/release.yml)
+[![Desktop release](https://github.com/becomeopc/img/actions/workflows/desktop-release.yml/badge.svg)](https://github.com/becomeopc/img/actions/workflows/desktop-release.yml)
+[![CLI release](https://github.com/becomeopc/img/actions/workflows/release.yml/badge.svg)](https://github.com/becomeopc/img/actions/workflows/release.yml)
 [![Rust](https://img.shields.io/badge/built_with-Rust-dea584)](Cargo.toml)
 
 </div>
 
-[![img native gallery: find images, preview, and copy links; macOS demo](site/public/screenshots/gallery.webp)](https://liyown.github.io/img/en/install/#gui)
+[![img native gallery: find images, preview, and copy links; macOS demo](site/public/screenshots/gallery.webp)](https://becomeopc.github.io/img/en/install/#gui)
 
 ## Features
 
@@ -29,7 +29,7 @@ img is built in Rust. The GPUI desktop app bundles the matching CLI, with shared
 
 The [0.4 guide](docs/0.4.en.md) covers the library, sync, image tools, and article repair. See the [workflow guide](docs/workflows.en.md) for PicGo / PicList import, duplicate reuse, link checks, backups, and folder watching.
 
-Download the latest stable release from the [installation page](https://liyown.github.io/img/en/install/#gui). Desktop packages include the CLI, which is also available separately. No source build is required.
+Download the latest stable release from the [installation page](https://becomeopc.github.io/img/en/install/#gui). Desktop packages include the CLI, which is also available separately. No source build is required.
 
 | System | Desktop, including CLI | Standalone CLI |
 | --- | --- | --- |
@@ -37,12 +37,12 @@ Download the latest stable release from the [installation page](https://liyown.g
 | Windows 10/11 | x64 · EXE installer, portable ZIP | x64 |
 | Ubuntu 24.04 / Debian 13+ | x64 · DEB | Linux ARM64 / x64 |
 
-GitHub Actions builds, tests, and publishes native packages with SHA-256 checksums. [All releases](https://github.com/liyown/img/releases) · [Verification record](desktop/install-qa.md)
+GitHub Actions builds, tests, and publishes native packages with SHA-256 checksums. [All releases](https://github.com/becomeopc/img/releases) · [Verification record](desktop/install-qa.md)
 
 <details>
 <summary>Community builds and platform notes</summary>
 
-- macOS builds are not Apple-notarized. After verifying the source, use System Settings → Privacy & Security → Open Anyway if blocked. [Installation guide](https://liyown.github.io/img/en/install/#gui)
+- macOS builds are not Apple-notarized. After verifying the source, use System Settings → Privacy & Security → Open Anyway if blocked. [Installation guide](https://becomeopc.github.io/img/en/install/#gui)
 - Windows community packages are not code-signed. Linux GUI requires a graphical desktop, Vulkan drivers, and an unlocked Secret Service.
 - Linux global shortcuts require X11; use window controls on Wayland. Screenshots require a system capture tool. Windows currently captures the full screen. Menu-bar background uploads are available on macOS.
 - Settings → About and updates checks for and downloads verified updates, preserving configuration and the library. Rerun the installer to update the standalone CLI.
@@ -66,7 +66,7 @@ You can also select files, paste images, or add remote URLs in the window, revie
 
 ### Command line
 
-Download the [standalone CLI](https://liyown.github.io/img/en/install/#cli), or add the terminal command from the desktop app's About and updates section:
+Download the [standalone CLI](https://becomeopc.github.io/img/en/install/#cli), or add the terminal command from the desktop app's About and updates section:
 
 ```sh
 img init                                  # Connect your image host
@@ -94,7 +94,7 @@ img upload ./assets/chart.png --format json --no-copy
 The [img-uploader Skill](skills/img-uploader) lets assistants upload and process images, query the library, check sync status, and preview migrations. It reads per-file JSON results and requires an explicit request before remote deletion or article changes.
 
 ```sh
-npx skills add liyown/img --skill img-uploader
+npx skills add becomeopc/img --skill img-uploader
 ```
 
 Install the CLI first; local image processing works without a storage provider. Uploads reuse your existing configuration, with credentials kept out of prompts. [Skill reference](skills/img-uploader/SKILL.md) · [JSON output and exit codes](docs/cli.en.md#json-output)
@@ -121,14 +121,14 @@ Import supported PicGo / PicList storage settings after reviewing supported fiel
 
 **Cloudflare R2 · S3-compatible services · Alibaba Cloud OSS · GitHub repositories · WebDAV · Custom HTTP endpoints**
 
-PNG, JPEG, GIF, WebP, SVG, and AVIF are supported. Select storage per project and set defaults for output formats and image processing. [Storage guide](https://liyown.github.io/img/en/docs/storage/)
+PNG, JPEG, GIF, WebP, SVG, and AVIF are supported. Select storage per project and set defaults for output formats and image processing. [Storage guide](https://becomeopc.github.io/img/en/docs/storage/)
 
 ## Development and feedback
 
-Found a problem? Include your OS, img version, and reproduction steps, without storage credentials. [Report an issue or request a feature](https://github.com/liyown/img/issues)
+Found a problem? Include your OS, img version, and reproduction steps, without storage credentials. [Report an issue or request a feature](https://github.com/becomeopc/img/issues)
 
 ```sh
-git clone https://github.com/liyown/img.git
+git clone https://github.com/becomeopc/img.git
 cd img
 cargo test --locked --workspace
 ```

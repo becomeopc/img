@@ -3,15 +3,15 @@
   <h1>img</h1>
   <p><strong>图床管理与图片工具</strong></p>
   <p>管理自己的图床，处理图片，把链接带回文章。<br>原生桌面应用、独立 CLI 与 Agent Skill，支持 macOS、Windows 和 Linux。</p>
-  <p><a href="https://liyown.github.io/img/install/#gui"><strong>下载桌面版</strong></a> · <a href="https://liyown.github.io/img/install/#cli">下载 CLI</a> · <a href="https://liyown.github.io/img/">官网</a> · <a href="https://liyown.github.io/img/docs/">文档</a> · <a href="README.en.md">English</a></p>
+  <p><a href="https://becomeopc.github.io/img/install/#gui"><strong>下载桌面版</strong></a> · <a href="https://becomeopc.github.io/img/install/#cli">下载 CLI</a> · <a href="https://becomeopc.github.io/img/">官网</a> · <a href="https://becomeopc.github.io/img/docs/">文档</a> · <a href="README.en.md">English</a></p>
 
-[![Desktop release](https://github.com/liyown/img/actions/workflows/desktop-release.yml/badge.svg)](https://github.com/liyown/img/actions/workflows/desktop-release.yml)
-[![CLI release](https://github.com/liyown/img/actions/workflows/release.yml/badge.svg)](https://github.com/liyown/img/actions/workflows/release.yml)
+[![Desktop release](https://github.com/becomeopc/img/actions/workflows/desktop-release.yml/badge.svg)](https://github.com/becomeopc/img/actions/workflows/desktop-release.yml)
+[![CLI release](https://github.com/becomeopc/img/actions/workflows/release.yml/badge.svg)](https://github.com/becomeopc/img/actions/workflows/release.yml)
 [![Rust](https://img.shields.io/badge/built_with-Rust-dea584)](Cargo.toml)
 
 </div>
 
-[![img 原生图库：查找图片、预览并复制链接；macOS 演示界面](site/public/screenshots/gallery.webp)](https://liyown.github.io/img/install/#gui)
+[![img 原生图库：查找图片、预览并复制链接；macOS 演示界面](site/public/screenshots/gallery.webp)](https://becomeopc.github.io/img/install/#gui)
 
 ## 功能
 
@@ -29,7 +29,7 @@ img 使用 Rust 构建，桌面端采用 GPUI，内置同版本 CLI。桌面上�
 
 [0.4 使用指南](docs/0.4.md)介绍统一图库、同步、图片工具和文章修复。PicGo / PicList 配置导入、重复图片复用、链接诊断、备份恢复和目录监听见[工作流说明](docs/workflows.md)。
 
-从[安装页](https://liyown.github.io/img/install/#gui)下载最新稳定版。桌面安装包包含 CLI，也可单独下载命令行版本，无需从源码编译。
+从[安装页](https://becomeopc.github.io/img/install/#gui)下载最新稳定版。桌面安装包包含 CLI，也可单独下载命令行版本，无需从源码编译。
 
 | 系统 | 桌面版（包含 CLI） | 独立 CLI |
 | --- | --- | --- |
@@ -37,12 +37,12 @@ img 使用 Rust 构建，桌面端采用 GPUI，内置同版本 CLI。桌面上�
 | Windows 10/11 | x64 · EXE 安装向导、便携 ZIP | x64 |
 | Ubuntu 24.04 / Debian 13+ | x64 · DEB | Linux ARM64 / x64 |
 
-安装包由 GitHub Actions 在各平台构建、测试并发布，附 SHA-256 校验文件。[全部发行版本](https://github.com/liyown/img/releases) · [实际验收记录](desktop/install-qa.md)
+安装包由 GitHub Actions 在各平台构建、测试并发布，附 SHA-256 校验文件。[全部发行版本](https://github.com/becomeopc/img/releases) · [实际验收记录](desktop/install-qa.md)
 
 <details>
 <summary>社区包首次打开与平台说明</summary>
 
-- macOS 社区版未经过 Apple 公证。确认下载来源后，可在「系统设置 → 隐私与安全性」选择「仍要打开」。[完整安装说明](https://liyown.github.io/img/install/#gui)
+- macOS 社区版未经过 Apple 公证。确认下载来源后，可在「系统设置 → 隐私与安全性」选择「仍要打开」。[完整安装说明](https://becomeopc.github.io/img/install/#gui)
 - Windows 社区包未进行代码签名。Linux GUI 需要图形桌面、Vulkan 驱动和已解锁的 Secret Service。
 - Linux 全局快捷键需要 X11，Wayland 可使用窗口入口；截图需要系统截图工具。Windows 当前截图为全屏。macOS 提供菜单栏后台上传。
 - 「设置 → 关于与更新」检查并下载校验后续版本，升级保留配置与图库。独立 CLI 可重新运行安装器升级。
@@ -66,7 +66,7 @@ img 使用 Rust 构建，桌面端采用 GPUI，内置同版本 CLI。桌面上�
 
 ### 命令行
 
-从[安装页](https://liyown.github.io/img/install/#cli)下载独立 CLI，或在桌面版「关于与更新」中添加终端命令：
+从[安装页](https://becomeopc.github.io/img/install/#cli)下载独立 CLI，或在桌面版「关于与更新」中添加终端命令：
 
 ```sh
 img init                                  # 连接自己的图床
@@ -94,7 +94,7 @@ img upload ./assets/chart.png --format json --no-copy
 配套的 [img-uploader Skill](skills/img-uploader) 提供上传、图片处理、图库查询、同步状态和迁移预览流程。支持 Agent Skills 且具备本地命令执行能力的助手，可通过 Skill 将截图或图表上传并引用到文档中。
 
 ```sh
-npx skills add liyown/img --skill img-uploader
+npx skills add becomeopc/img --skill img-uploader
 ```
 
 使用前需安装 CLI；上传前配置存储源，本地图片处理无需图床配置。凭据沿用本地配置，无需写入提示词。[Skill 使用说明](skills/img-uploader/SKILL.md) · [JSON 输出与退出码](docs/cli.md#json-输出)
@@ -121,14 +121,14 @@ npx skills add liyown/img --skill img-uploader
 
 **Cloudflare R2 · S3 兼容服务 · 阿里云 OSS · GitHub 仓库 · WebDAV · 自定义 HTTP 接口**
 
-支持 PNG、JPEG、GIF、WebP、SVG、AVIF。可以为不同项目选择不同存储源，配置默认输出格式与图片处理选项。[存储配置指南](https://liyown.github.io/img/docs/storage/)
+支持 PNG、JPEG、GIF、WebP、SVG、AVIF。可以为不同项目选择不同存储源，配置默认输出格式与图片处理选项。[存储配置指南](https://becomeopc.github.io/img/docs/storage/)
 
 ## 开发与反馈
 
-遇到问题，欢迎提交系统版本、img 版本和复现步骤；请勿附上存储密钥。[报告问题或提出需求](https://github.com/liyown/img/issues)
+遇到问题，欢迎提交系统版本、img 版本和复现步骤；请勿附上存储密钥。[报告问题或提出需求](https://github.com/becomeopc/img/issues)
 
 ```sh
-git clone https://github.com/liyown/img.git
+git clone https://github.com/becomeopc/img.git
 cd img
 cargo test --locked --workspace
 ```

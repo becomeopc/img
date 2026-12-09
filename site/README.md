@@ -1,7 +1,7 @@
 # img website
 
 Bilingual static product website for img community releases.
-Chinese: https://liyown.github.io/img/ · English: https://liyown.github.io/img/en/
+Chinese: https://becomeopc.github.io/img/ · English: https://becomeopc.github.io/img/en/
 
 ## Local development
 

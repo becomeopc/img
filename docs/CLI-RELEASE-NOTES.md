@@ -11,7 +11,7 @@
 
 提供 macOS ARM64 / x86_64、Linux ARM64 / x86_64、Windows x86_64 安装产物。桌面安装包已内置 CLI，无需重复安装。
 
-[安装与更新](https://liyown.github.io/img/install/#cli) · [0.4 使用指南](https://liyown.github.io/img/docs/0.4/) · [English guide](https://liyown.github.io/img/en/docs/0.4/)
+[安装与更新](https://becomeopc.github.io/img/install/#cli) · [0.4 使用指南](https://becomeopc.github.io/img/docs/0.4/) · [English guide](https://becomeopc.github.io/img/en/docs/0.4/)
 
 ### English
 

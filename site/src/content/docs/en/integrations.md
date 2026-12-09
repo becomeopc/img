@@ -39,8 +39,8 @@ File arguments are rewritten in place by default. Use `--stdout` to inspect resu
 
 Install these two extensions from their source directories in the repository:
 
-- [VS Code integration](https://github.com/liyown/img/tree/main/integrations/vscode): paste image uploads in Markdown and upload from the file explorer.
-- [Raycast integration](https://github.com/liyown/img/tree/main/integrations/raycast): screenshot, clipboard, and file upload commands.
+- [VS Code integration](https://github.com/becomeopc/img/tree/main/integrations/vscode): paste image uploads in Markdown and upload from the file explorer.
+- [Raycast integration](https://github.com/becomeopc/img/tree/main/integrations/raycast): screenshot, clipboard, and file upload commands.
 
 Follow each README and configure a working `img` executable. The GUI already contains it; add the terminal entry point from About and updates.
 
@@ -55,9 +55,9 @@ stdout contains final JSON; stderr carries separate progress events. `--progress
 Install the companion Skill for assistants that support Agent Skills and can run local commands:
 
 ```sh
-npx skills add liyown/img --skill img-uploader
+npx skills add becomeopc/img --skill img-uploader
 ```
 
-Install the native CLI to let an agent process images, query the library, check sync status, preview migrations, or upload and reference results. Local processing needs no storage setup. The Skill reads per-item JSON results, preserves partial successes, and requires explicit requests for remote deletion or article changes. Uploads reuse existing credentials without putting them in the conversation. Read the full [Skill workflow](https://github.com/liyown/img/blob/main/skills/img-uploader/SKILL.md).
+Install the native CLI to let an agent process images, query the library, check sync status, preview migrations, or upload and reference results. Local processing needs no storage setup. The Skill reads per-item JSON results, preserves partial successes, and requires explicit requests for remote deletion or article changes. Uploads reuse existing credentials without putting them in the conversation. Read the full [Skill workflow](https://github.com/becomeopc/img/blob/main/skills/img-uploader/SKILL.md).
 
-The [GitHub Action](https://github.com/liyown/img/blob/main/action.yml) uploads and rewrites Markdown images in a workflow. Its installer fetches the latest released CLI; pinning the Action commit does not pin the downloaded CLI. For a reproducible version, download and verify a specific CLI release in your workflow, then call `img rewrite`.
+The [GitHub Action](https://github.com/becomeopc/img/blob/main/action.yml) uploads and rewrites Markdown images in a workflow. Its installer fetches the latest released CLI; pinning the Action commit does not pin the downloaded CLI. For a reproducible version, download and verify a specific CLI release in your workflow, then call `img rewrite`.

@@ -97,4 +97,4 @@ img config unset upload.max_width
 
 `provider show` 和 `config list` 隐藏敏感字段。连接测试可能在目标存储写入测试对象，请在自己有权限的存储上使用。
 
-CLI 核心默认并发为 4、单图上限 20 MiB、重试次数 0；GUI 单独保存上传偏好，默认并发 3、单图 8 MiB。路径模板默认 `{year}/{month}/{filename}`，命名默认保留原名，同名默认报错；可按需启用覆盖。完整字段见仓库 [config.example.toml](https://github.com/liyown/img/blob/main/config.example.toml)。
+CLI 核心默认并发为 4、单图上限 20 MiB、重试次数 0；GUI 单独保存上传偏好，默认并发 3、单图 8 MiB。路径模板默认 `{year}/{month}/{filename}`，命名默认保留原名，同名默认报错；可按需启用覆盖。完整字段见仓库 [config.example.toml](https://github.com/becomeopc/img/blob/main/config.example.toml)。

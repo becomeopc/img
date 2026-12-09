@@ -1,13 +1,13 @@
 # img Uploader — VS Code Extension
 
-Paste or upload images directly to your configured [img](https://github.com/liyown/img) image host from VS Code.
+Paste or upload images directly to your configured [img](https://github.com/becomeopc/img) image host from VS Code.
 
 ## Requirements
 
 `img` must be installed and configured:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/liyown/img/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/becomeopc/img/main/install.sh | sh
 img init   # configure your provider (R2, OSS, GitHub, HTTP…)
 ```
 

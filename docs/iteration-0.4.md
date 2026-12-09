@@ -144,11 +144,11 @@
 - 官网新增 0.4 中英文指南、真实原生图库与工具截图，更新 CLI 帮助、README、Skill 和 OG。30 页构建、13 项 Node 测试、链接、语言对、canonical、schema、sitemap 与 OG 尺寸检查通过。截图使用隔离演示数据，没有上传演示图片。
 - 真实 Aliyun OSS 的索引、认证预览和独立同步目录结果见前文。公开 CDN 证书问题属于该自定义域名，未绕过 TLS；未将本机两个目录称为两台实体设备验收。
 
-当前候选源代码的三端 CI 已全部通过：Desktop [34229500621](https://github.com/liyown/img/actions/runs/34229500621)，CLI [34229496415](https://github.com/liyown/img/actions/runs/34229496415)。正式标签仅在候选构建通过后创建，发布工作流重新构建并测试全部目标；成功结果将补记于此。
+当前候选源代码的三端 CI 已全部通过：Desktop [34229500621](https://github.com/becomeopc/img/actions/runs/34229500621)，CLI [34229496415](https://github.com/becomeopc/img/actions/runs/34229496415)。正式标签仅在候选构建通过后创建，发布工作流重新构建并测试全部目标；成功结果将补记于此。
 
 ### 正式 CI 产物与升级回读（2026-09-08）
 
-`v0.4.0` 与 `desktop-v0.4.0` 指向 `53d02de`。CLI [34233004360](https://github.com/liyown/img/actions/runs/34233004360) 的五平台构建和桌面 [34233004529](https://github.com/liyown/img/actions/runs/34233004529) 的四架构构建、打包与发布均成功。公开发行包已读回为非草稿、非预发布：[CLI](https://github.com/liyown/img/releases/tag/v0.4.0)、[桌面](https://github.com/liyown/img/releases/tag/desktop-v0.4.0)。桌面包含 7 个安装/压缩包及对应校验文件，CLI 包含 5 个压缩包及校验清单。
+`v0.4.0` 与 `desktop-v0.4.0` 指向 `53d02de`。CLI [34233004360](https://github.com/becomeopc/img/actions/runs/34233004360) 的五平台构建和桌面 [34233004529](https://github.com/becomeopc/img/actions/runs/34233004529) 的四架构构建、打包与发布均成功。公开发行包已读回为非草稿、非预发布：[CLI](https://github.com/becomeopc/img/releases/tag/v0.4.0)、[桌面](https://github.com/becomeopc/img/releases/tag/desktop-v0.4.0)。桌面包含 7 个安装/压缩包及对应校验文件，CLI 包含 5 个压缩包及校验清单。
 
 - 下载并校验 CI macOS ARM64 产物：DMG 46,884,313 字节，SHA-256 `7f6505cff064aef6fe803b68057eb89e16fc4742849c154a4ff01491d7394736`；ZIP 42,902,557 字节，SHA-256 `50c96bd15d0670c97941b84c74893fdf6a5e762df84c643f8ffe43d6ae47edd9`。CLI ARM64 tar.gz 23,849,362 字节，SHA-256 `243be05e2daa1be87c8da445bfa40abef391dc9ba463c090863aed20c787952a`。
 - 用 `install.sh --gui` 在 `target/release-0.4-upgrade/Applications` 与 `bin` 安装上述本地官方包，GUI 与 CLI 均落盘，CLI 报告 0.4.0 / `53d02de`。应用签名校验通过；这是社区版临时签名，不是 Developer ID 公证。

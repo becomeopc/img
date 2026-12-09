@@ -16,7 +16,7 @@ function fixture(saved) {
   const dom = new JSDOM(
     '<!doctype html><title>Test</title><body><section class="consent" hidden><button data-consent="granted">Allow</button><button data-consent="denied">Decline</button><button data-consent="withdrawn">Withdraw</button></section><button data-consent-open>Preferences</button><a data-track="gui" href="#gui">GUI</a><a data-track="cli" href="#cli">CLI</a><a data-track="github" href="#github">GitHub</a><input value="private filename"></body>',
     {
-      url: 'https://liyown.github.io/img/?secret=private',
+      url: 'https://becomeopc.github.io/img/?secret=private',
       runScripts: 'outside-only',
     },
   );

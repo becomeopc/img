@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 export default defineConfig({
-  site: 'https://liyown.github.io',
+  site: 'https://becomeopc.github.io',
   base: '/img',
   trailingSlash: 'always',
   output: 'static',

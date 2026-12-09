@@ -48,7 +48,7 @@ Closing the window or pressing ⌘W hides it while uploads continue. ⌘Q exits;
 
 Global shortcuts can be changed or disabled. Quick batches run in order without including unsubmitted manual imports. Without a default provider, content is retained and storage settings open. Cancelling capture creates no task. Each batch produces one result notification.
 
-Windows and Linux use Ctrl+Alt+U and Ctrl+Alt+S. Windows supports region capture and a tray menu. Linux Wayland uses desktop portals; shortcuts require GlobalShortcuts support and trays require StatusNotifier. macOS uses a menu-bar entry. See the [iteration record](https://github.com/liyown/img/blob/main/docs/iteration-0.4.md) for platform verification limits.
+Windows and Linux use Ctrl+Alt+U and Ctrl+Alt+S. Windows supports region capture and a tray menu. Linux Wayland uses desktop portals; shortcuts require GlobalShortcuts support and trays require StatusNotifier. macOS uses a menu-bar entry. See the [iteration record](https://github.com/becomeopc/img/blob/main/docs/iteration-0.4.md) for platform verification limits.
 
 ## Installation, terminal command and updates
 

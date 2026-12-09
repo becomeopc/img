@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$repo = if ($env:IMG_REPO) { $env:IMG_REPO } else { "liyown/img" }
+$repo = if ($env:IMG_REPO) { $env:IMG_REPO } else { "becomeopc/img" }
 $version = if ($env:IMG_VERSION) { $env:IMG_VERSION } else { "latest" }
 $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
 

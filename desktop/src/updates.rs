@@ -9,10 +9,10 @@ use std::{
 };
 
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPOSITORY: &str = "https://github.com/liyown/img";
-pub const RELEASES_PAGE: &str = "https://github.com/liyown/img/releases";
-const RELEASES_FEED: &str = "https://github.com/liyown/img/releases.atom";
-const RELEASES_API: &str = "https://api.github.com/repos/liyown/img/releases?per_page=30";
+const REPOSITORY: &str = "https://github.com/becomeopc/img";
+pub const RELEASES_PAGE: &str = "https://github.com/becomeopc/img/releases";
+const RELEASES_FEED: &str = "https://github.com/becomeopc/img/releases.atom";
+const RELEASES_API: &str = "https://api.github.com/repos/becomeopc/img/releases?per_page=30";
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -329,7 +329,7 @@ mod tests {
     }
     #[test]
     fn public_feed_fallback_only_offers_matching_stable_desktop_release_pages() {
-        let bytes = br#"<feed><entry><link href="https://github.com/liyown/img/releases/tag/desktop-v0.3.0"/></entry><entry><link href="https://github.com/liyown/img/releases/tag/v9.0.0"/></entry><entry><link href="https://evil.test/releases/tag/desktop-v8.0.0"/></entry><entry><link href="https://github.com/liyown/img/releases/tag/desktop-v1.0.0-beta.1"/></entry></feed>"#;
+        let bytes = br#"<feed><entry><link href="https://github.com/becomeopc/img/releases/tag/desktop-v0.3.0"/></entry><entry><link href="https://github.com/becomeopc/img/releases/tag/v9.0.0"/></entry><entry><link href="https://evil.test/releases/tag/desktop-v8.0.0"/></entry><entry><link href="https://github.com/becomeopc/img/releases/tag/desktop-v1.0.0-beta.1"/></entry></feed>"#;
         let update = select_feed(bytes, "0.2.0").unwrap().unwrap();
         assert_eq!(update.version, "0.3.0");
         assert_eq!(update.size, 0);

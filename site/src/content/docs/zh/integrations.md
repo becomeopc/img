@@ -39,8 +39,8 @@ cat article.md | img rewrite
 
 以下两个扩展通过仓库源码安装：
 
-- [VS Code 集成](https://github.com/liyown/img/tree/main/integrations/vscode)：Markdown 中粘贴图片上传，资源管理器右键上传。
-- [Raycast 集成](https://github.com/liyown/img/tree/main/integrations/raycast)：截图、剪贴板和文件上传命令。
+- [VS Code 集成](https://github.com/becomeopc/img/tree/main/integrations/vscode)：Markdown 中粘贴图片上传，资源管理器右键上传。
+- [Raycast 集成](https://github.com/becomeopc/img/tree/main/integrations/raycast)：截图、剪贴板和文件上传命令。
 
 按各自 README 安装，并配置可用的 `img` 命令。GUI 包里已有 CLI，可在「关于与更新」添加终端入口。
 
@@ -55,9 +55,9 @@ stdout 是最终 JSON，stderr 是独立的进度事件。`--progress` 限单文
 安装配套 Skill，让支持 Agent Skills 且能执行本地命令的助手使用 img：
 
 ```sh
-npx skills add liyown/img --skill img-uploader
+npx skills add becomeopc/img --skill img-uploader
 ```
 
-安装原生 CLI 后，Agent 可处理本地图片、查询图库、检查同步状态、预览迁移或上传并引用结果。上传复用已有存储配置，处理本地文件无需先配置图床。Skill 读取逐项 JSON 结果；远端删除与文章修改要求明确执行请求，无需在对话中输入存储密钥。完整流程见 [SKILL.md](https://github.com/liyown/img/blob/main/skills/img-uploader/SKILL.md)。
+安装原生 CLI 后，Agent 可处理本地图片、查询图库、检查同步状态、预览迁移或上传并引用结果。上传复用已有存储配置，处理本地文件无需先配置图床。Skill 读取逐项 JSON 结果；远端删除与文章修改要求明确执行请求，无需在对话中输入存储密钥。完整流程见 [SKILL.md](https://github.com/becomeopc/img/blob/main/skills/img-uploader/SKILL.md)。
 
-[GitHub Action](https://github.com/liyown/img/blob/main/action.yml) 可在工作流中转存 Markdown 图片。安装步骤获取最新已发布 CLI；固定 Action 提交不会固定下载的 CLI 版本。需要可复现版本时，在工作流中下载并校验指定 CLI 发行包，再调用 `img rewrite`。
+[GitHub Action](https://github.com/becomeopc/img/blob/main/action.yml) 可在工作流中转存 Markdown 图片。安装步骤获取最新已发布 CLI；固定 Action 提交不会固定下载的 CLI 版本。需要可复现版本时，在工作流中下载并校验指定 CLI 发行包，再调用 `img rewrite`。

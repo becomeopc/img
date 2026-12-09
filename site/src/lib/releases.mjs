@@ -1,4 +1,4 @@
-const repository = 'https://github.com/liyown/img';
+const repository = 'https://github.com/becomeopc/img';
 /** Resolve immutable assets from the newest stable desktop release, independent of CLI latest.
  * @param {unknown} value
  * @returns {{version:string,page:string,downloads:Record<string,string>} | null}

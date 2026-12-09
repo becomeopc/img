@@ -13,7 +13,7 @@
 | GUI | Ubuntu 24.04 x64 | DEB、SHA-256 |
 | CLI | macOS arm64 / Intel、Linux arm64 / x64、Windows x64 | TAR.GZ / ZIP、checksums.txt |
 
-桌面发行使用 latest=false，CLI 使用 GitHub latest。官网固定[安装入口](https://liyown.github.io/img/install/#gui)访问时分别查询稳定桌面版和 Rust CLI，按语义版本选择并核对资产所属标签与校验文件。发布新版无需修改或重新部署网站，网络失败时回退 Releases 页面。
+桌面发行使用 latest=false，CLI 使用 GitHub latest。官网固定[安装入口](https://becomeopc.github.io/img/install/#gui)访问时分别查询稳定桌面版和 Rust CLI，按语义版本选择并核对资产所属标签与校验文件。发布新版无需修改或重新部署网站，网络失败时回退 Releases 页面。
 
 ## CI 验收
 

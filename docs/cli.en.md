@@ -338,7 +338,7 @@ img completion fish      # img completion fish > ~/.config/fish/completions/img.
 In a documentation repository, this Action automatically rewrites local image paths in Markdown to CDN URLs on every push:
 
 ```yaml
-- uses: liyown/img@v0.4.0
+- uses: becomeopc/img@v0.4.0
   with:
     provider-type: s3
     s3-endpoint: https://ACCOUNT.r2.cloudflarestorage.com
@@ -358,13 +358,13 @@ Full configuration in [action.yml](../action.yml).
 The repository ships a companion Skill: [skills/img-uploader](../skills/img-uploader).
 
 ```sh
-npx skills add liyown/img --skill img-uploader
+npx skills add becomeopc/img --skill img-uploader
 ```
 
 Global non-interactive install for Codex:
 
 ```sh
-npx skills add liyown/img --skill img-uploader --agent codex --global --yes
+npx skills add becomeopc/img --skill img-uploader --agent codex --global --yes
 ```
 
 ---

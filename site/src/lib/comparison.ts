@@ -8,7 +8,7 @@ export const evidence = {
       name: 'img',
       version: '0.4.0',
       bytes: 46884313,
-      source: 'https://github.com/liyown/img/releases/tag/desktop-v0.4.0',
+      source: 'https://github.com/becomeopc/img/releases/tag/desktop-v0.4.0',
       kind: 'official-release',
     },
     {
@@ -49,6 +49,6 @@ export const evidence = {
     cpuDrawP95Ms: 3.651583,
     samples: 299,
     cacheBytes: 67108864,
-    source: 'https://github.com/liyown/img/blob/main/stability-qa.md',
+    source: 'https://github.com/becomeopc/img/blob/main/stability-qa.md',
   },
 };

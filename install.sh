@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install either the standalone Rust CLI or the macOS GUI (including CLI).
 set -eu
-repo=${IMG_REPO:-liyown/img}
+repo=${IMG_REPO:-becomeopc/img}
 version=${IMG_VERSION:-latest}
 product=${IMG_PRODUCT:-cli}
 case "${1:-}" in

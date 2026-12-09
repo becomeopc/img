@@ -11,7 +11,7 @@ function release(version, arch = 'arm64') {
     assets: [name, name + '.sha256'].map((name) => ({
       name,
       size: 100,
-      browser_download_url: `https://github.com/liyown/img/releases/download/${tag_name}/${name}`,
+      browser_download_url: `https://github.com/becomeopc/img/releases/download/${tag_name}/${name}`,
     })),
   };
 }
@@ -59,7 +59,7 @@ test('CLI latest is independent and excludes retired Go versions', async () => {
     ].map((name) => ({
       name,
       size: 100,
-      browser_download_url: `https://github.com/liyown/img/releases/download/v${version}/${name}`,
+      browser_download_url: `https://github.com/becomeopc/img/releases/download/v${version}/${name}`,
     })),
   });
   assert.equal(latestCLI([cli('0.2.0')]), null);

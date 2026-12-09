@@ -97,4 +97,4 @@ img config unset upload.max_width
 
 `provider show` and `config list` redact sensitive fields. Connection testing may write a test object; use storage you control.
 
-CLI core defaults: concurrency 4, per-image limit 20 MiB, and no automatic retries. The GUI saves separate upload preferences, with concurrency 3 and an 8 MiB default limit. The default path template is `{year}/{month}/{filename}`; names are preserved and conflicts fail unless overwrite is enabled. See [config.example.toml](https://github.com/liyown/img/blob/main/config.example.toml) for configuration fields.
+CLI core defaults: concurrency 4, per-image limit 20 MiB, and no automatic retries. The GUI saves separate upload preferences, with concurrency 3 and an 8 MiB default limit. The default path template is `{year}/{month}/{filename}`; names are preserved and conflicts fail unless overwrite is enabled. See [config.example.toml](https://github.com/becomeopc/img/blob/main/config.example.toml) for configuration fields.

@@ -11,7 +11,7 @@
 - CLI 与 Agent Skill 覆盖处理、图库查询、同步状态、迁移与引用维护。
 - 简化导航、原位复制反馈、扩大启动窗口、滚动条避让，以及 macOS 窗口边缘缩放光标。
 
-[完整使用指南](https://liyown.github.io/img/docs/0.4/)
+[完整使用指南](https://becomeopc.github.io/img/docs/0.4/)
 
 ### 下载与首次安装
 
