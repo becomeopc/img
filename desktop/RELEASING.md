@@ -6,6 +6,8 @@
 
 更新版本和发行说明、提交并通过 CI 后，推送 desktop-vX.Y.Z 发布 GUI，推送 vX.Y.Z 发布独立 CLI。标签须与 workspace 版本一致。全部原生 runner 通过测试、打包和验收后统一创建 Release。
 
+需要重建已有版本时，可在 GitHub Actions 手动运行对应 release 工作流并输入已有标签（`vX.Y.Z` 或 `desktop-vX.Y.Z`）。工作流会从该标签重新构建并校验版本；已存在的公开 Release 不会被覆盖。
+
 | 产品 | 平台 | 产物 |
 | --- | --- | --- |
 | GUI | macOS arm64 / Intel | DMG、ZIP、SHA-256 |

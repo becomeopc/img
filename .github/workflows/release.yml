@@ -2,13 +2,21 @@ name: CLI release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing CLI tag to rebuild and publish (for example v0.4.1)
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: cli-release-${{ github.ref }}
+  group: cli-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   cancel-in-progress: false
 jobs:
   package:
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +34,16 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+      - name: Verify tag matches workspace version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          test "$RELEASE_TAG" = "v$version" || {
+            echo "Tag $RELEASE_TAG does not match workspace version $version" >&2
+            exit 1
+          }
       - name: Linux credential store dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
@@ -61,11 +79,16 @@ jobs:
           if-no-files-found: error
   publish:
     needs: package
+    if: github.ref_type == 'tag' || inputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: cli-*
@@ -74,9 +97,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -eu
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; refusing to overwrite." >&2
+            exit 1
+          fi
           for dir in packages/cli-*; do (cd "$dir" && sha256sum -c checksums.txt); done
           cat packages/cli-*/checksums.txt > packages/checksums.txt
           gh release create "$RELEASE_TAG" packages/cli-*/*.tar.gz packages/cli-*/*.zip packages/checksums.txt --verify-tag --notes-file docs/CLI-RELEASE-NOTES.md --generate-notes --latest --title "img CLI ${RELEASE_TAG#v}"
