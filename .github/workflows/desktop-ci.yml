@@ -2,12 +2,28 @@ name: Desktop CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "site/**"
+      - "design/**"
+      - "assets/**"
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "site/**"
+      - "design/**"
+      - "assets/**"
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   desktop:
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

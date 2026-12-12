@@ -47,7 +47,21 @@ ditto "$app_dir" "$staging/volume/Img.app"
 ln -s /Applications "$staging/volume/Applications"
 cp desktop/INSTALL.html "$staging/volume/安装说明.html"
 cp desktop/INSTALL.html "$output_dir/INSTALL.html"
-hdiutil create -volname "img $version" -srcfolder "$staging/volume" -ov -format UDZO "$output_dir/$name.dmg"
+create_dmg() {
+    hdiutil create -volname "img $version" -srcfolder "$staging/volume" -ov -format UDZO -nospotlight "$output_dir/$name.dmg"
+}
+dmg_attempt=1
+while ! create_dmg; do
+    if [ "$dmg_attempt" -ge 3 ]; then
+        echo "hdiutil create failed after 3 attempts" >&2
+        exit 1
+    fi
+    echo "hdiutil create failed; retrying ($dmg_attempt/3)..." >&2
+    hdiutil detach "/Volumes/img $version" >/dev/null 2>&1 || true
+    rm -f "$output_dir/$name.dmg"
+    dmg_attempt=$((dmg_attempt + 1))
+    sleep 2
+done
 if [ "$unsigned" = false ]; then
     codesign --force --timestamp --sign "$IMG_SIGNING_IDENTITY" "$output_dir/$name.dmg"
     xcrun notarytool submit "$output_dir/$name.dmg" --keychain-profile "$IMG_NOTARY_PROFILE" --wait --output-format json > "$output_dir/dmg-notarization.json"
