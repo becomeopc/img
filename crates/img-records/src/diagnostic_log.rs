@@ -1,12 +1,13 @@
 //! Bounded structured upload diagnostics shared by the CLI, editor server and desktop.
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use std::process::Command;
 use std::{
     collections::VecDeque,
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
-    process::Command,
     sync::{LazyLock, Mutex},
 };
 
