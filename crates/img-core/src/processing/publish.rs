@@ -221,16 +221,39 @@ pub fn run(
             if task.files[index].url.is_none() {
                 task.files[index].status = "uploading".into();
                 task.save(catalog)?;
-                let receipt = provider.upload_versioned(
+                let name = format!("output.{}", task.plan.encoding.format.extension());
+                let size = bytes.len() as u64;
+                let log_options = crate::upload::Options {
+                    surface: Some("publish".into()),
+                    ..Default::default()
+                };
+                let started = std::time::Instant::now();
+                let result = provider.upload_versioned(
                     Request {
-                        name: &format!("output.{}", task.plan.encoding.format.extension()),
+                        name: &name,
                         remote_path: &task.files[index].remote_path,
                         content_type: ct,
                         data: Arc::from(bytes),
                         overwrite: false,
                     },
                     control,
-                )?;
+                );
+                let failure = result.as_ref().err().map(|error| {
+                    crate::failure::Failure::from_error(error, crate::failure::ErrorCode::Unknown)
+                });
+                crate::upload_log::attempt(crate::upload_log::Attempt {
+                    provider: &provider,
+                    options: &log_options,
+                    root: Some(&catalog.root),
+                    name: &name,
+                    size,
+                    content_type: ct,
+                    attempt: 1,
+                    duration: started.elapsed(),
+                    failure: failure.as_ref(),
+                    reused: false,
+                });
+                let receipt = result?;
                 task.files[index].url = Some(receipt.url);
                 task.files[index].version = receipt.version;
                 task.files[index].status = "verifying".into();

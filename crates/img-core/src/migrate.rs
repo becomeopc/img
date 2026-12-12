@@ -416,7 +416,12 @@ pub fn apply(
             store(catalog, &report)?;
             let size = bytes.len() as u64;
             if existing.is_none() {
-                provider.upload_versioned(
+                let log_options = crate::upload::Options {
+                    surface: Some("migrate".into()),
+                    ..Default::default()
+                };
+                let started = std::time::Instant::now();
+                let result = provider.upload_versioned(
                     Request {
                         name: &source.name,
                         remote_path: &destination.path,
@@ -425,7 +430,23 @@ pub fn apply(
                         overwrite: false,
                     },
                     control,
-                )?;
+                );
+                let failure = result.as_ref().err().map(|error| {
+                    crate::failure::Failure::from_error(error, crate::failure::ErrorCode::Unknown)
+                });
+                crate::upload_log::attempt(crate::upload_log::Attempt {
+                    provider: &provider,
+                    options: &log_options,
+                    root: Some(&catalog.root),
+                    name: &source.name,
+                    size,
+                    content_type: &content_type,
+                    attempt: 1,
+                    duration: started.elapsed(),
+                    failure: failure.as_ref(),
+                    reused: false,
+                });
+                result?;
             }
             control.check()?;
             report.files[index].status = "verifying".into();

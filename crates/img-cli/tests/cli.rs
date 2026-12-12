@@ -1,6 +1,7 @@
 use image::DynamicImage;
 use std::{
-    io::{Cursor, Write},
+    io::{Cursor, Read, Write},
+    net::{TcpListener, TcpStream},
     path::PathBuf,
     process::{Command, Output, Stdio},
     sync::{Arc, Mutex},
@@ -444,6 +445,12 @@ fn repeated_bytes_reuse_only_with_opt_in_and_force_transfers_again() {
     assert_eq!(parsed(&out)["files"][0]["reused"], serde_json::Value::Null);
     handle.join().unwrap();
     assert_eq!(seen.lock().unwrap().len(), 2);
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entries: Vec<serde_json::Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(entries[2]["result"], "reused");
 }
 #[test]
 fn migration_preview_never_writes_or_prints_credentials() {
@@ -482,6 +489,11 @@ fn json_setup_errors_keep_exit_code_and_hide_config_contents() {
             .unwrap()
             .contains("secret-not-to-export")
     );
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entry: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(entry["stage"], "prepare");
+    assert_eq!(entry["error_code"], "invalid_config");
+    assert!(!log.contains("secret-not-to-export"));
 }
 #[test]
 fn json_provider_failures_keep_http_status_without_response_secrets() {
@@ -513,6 +525,308 @@ fn json_provider_failures_keep_http_status_without_response_secrets() {
                 .contains("private-body")
         );
     }
+}
+#[test]
+fn failed_upload_writes_redacted_structured_log_and_bundle() {
+    let (url, _, handle) = server(vec![(401, b"private-body".to_vec())]);
+    let f = Fixture::new(&url);
+    std::fs::write(
+        &f.config,
+        format!(
+            "version=1\nallow_plaintext_credentials=true\ndefault_provider='local'\n[upload]\npath_template='{{filename}}'\n[providers.local]\ntype='http'\nurl='{url}?token=query-secret'\nurl_json_path='data.url'\nallow_insecure=true\n[providers.local.headers]\nAuthorization='Bearer super-secret-token'\n"
+        ),
+    )
+    .unwrap();
+    let out = f.run(&[
+        "upload",
+        f.image.to_str().unwrap(),
+        "--format",
+        "json",
+        "--no-copy",
+    ]);
+    handle.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let data = f.dir.path().join("data");
+    let log = std::fs::read_to_string(data.join("logs/upload.log")).unwrap();
+    for secret in [
+        "query-secret",
+        "super-secret-token",
+        "private-body",
+        "picture.png",
+    ] {
+        assert!(!log.contains(secret), "log leaked {secret}: {log}");
+    }
+    let entries: Vec<serde_json::Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0]["result"], "started");
+    let entry = &entries[1];
+    assert_eq!(entry["event"], "upload_attempt");
+    assert_eq!(entry["provider"], "local");
+    assert_eq!(entry["provider_type"], "http");
+    assert_eq!(entry["file"]["content_type"], "image/png");
+    assert_eq!(entry["file"]["extension"], "png");
+    assert!(entry["file"]["size_bytes"].as_u64().unwrap() > 0);
+    assert_eq!(entry["attempt"], 1);
+    assert_eq!(entry["result"], "failure");
+    assert_eq!(entry["http_status"], 401);
+    assert_eq!(entry["error_code"], "authentication");
+    assert_eq!(entry["retryable"], false);
+    assert!(entry["endpoint"].as_str().unwrap().starts_with("127.0.0.1"));
+    assert!(!entry["endpoint"].as_str().unwrap().contains('/'));
+    let bundle =
+        img_records::diagnostic_log::bundle(&data, Some(&f.config), "0.4.0", serde_json::json!([]))
+            .unwrap();
+    let bundle = String::from_utf8(bundle).unwrap();
+    assert!(!bundle.contains("query-secret"));
+    assert!(!bundle.contains("super-secret-token"));
+    assert!(!bundle.contains("private-body"));
+    let document: serde_json::Value = serde_json::from_str(&bundle).unwrap();
+    assert_eq!(
+        document["recent_upload_logs"]["entries"][1]["http_status"],
+        401
+    );
+    assert_eq!(
+        document["recent_upload_logs"]["entries"][1]["error_code"],
+        "authentication"
+    );
+}
+#[test]
+fn retries_log_each_attempt_with_its_status() {
+    let (url, seen, handle) = server(vec![(503, b"temporary".to_vec()), (200, ok_body())]);
+    let f = Fixture::new(&url);
+    assert!(
+        f.run(&["config", "set", "upload.retry_count", "1"])
+            .status
+            .success()
+    );
+    let out = f.run(&[
+        "upload",
+        f.image.to_str().unwrap(),
+        "--format",
+        "json",
+        "--no-copy",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    handle.join().unwrap();
+    assert_eq!(seen.lock().unwrap().len(), 2);
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entries: Vec<serde_json::Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(entries.len(), 4);
+    assert_eq!(entries[0]["result"], "started");
+    assert_eq!(entries[1]["attempt"], 1);
+    assert_eq!(entries[1]["result"], "failure");
+    assert_eq!(entries[1]["http_status"], 503);
+    assert_eq!(entries[1]["error_code"], "server");
+    assert_eq!(entries[1]["retryable"], true);
+    assert_eq!(entries[2]["result"], "started");
+    assert_eq!(entries[3]["attempt"], 2);
+    assert_eq!(entries[3]["result"], "success");
+    assert_eq!(entries[3]["http_status"], serde_json::Value::Null);
+}
+#[test]
+fn missing_file_and_invalid_200_response_are_logged() {
+    let f = Fixture::new("https://unused.test");
+    let out = f.run(&["upload", "missing.png", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(1));
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entry: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(entry["stage"], "prepare");
+    assert_eq!(entry["attempt"], 0);
+    assert_eq!(entry["result"], "failure");
+    assert_eq!(entry["error_code"], "file_not_found");
+    assert_eq!(
+        entry["error_summary"],
+        "Source image was not found; select the original again"
+    );
+    assert_eq!(entry["http_status"], serde_json::Value::Null);
+    assert!(!log.contains("missing.png"));
+
+    let (url, _, handle) = server(vec![(200, b"not-json".to_vec())]);
+    let f = Fixture::new(&url);
+    let out = f.run(&[
+        "upload",
+        f.image.to_str().unwrap(),
+        "--format",
+        "json",
+        "--no-copy",
+    ]);
+    handle.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entry: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(entry["result"], "failure");
+    assert_eq!(entry["http_status"], 200);
+    assert_eq!(entry["error_code"], "invalid_response");
+    assert!(!log.contains("not-json"));
+}
+#[test]
+fn desktop_env_is_recorded_as_a_desktop_surface() {
+    let (url, _, handle) = server(vec![(200, ok_body())]);
+    let f = Fixture::new(&url);
+    let out = f
+        .command()
+        .env("IMG_DESKTOP_UPLOAD", "1")
+        .args([
+            "upload",
+            f.image.to_str().unwrap(),
+            "--format",
+            "json",
+            "--no-copy",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    handle.join().unwrap();
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entry: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(entry["surface"], "desktop");
+    assert_eq!(entry["result"], "success");
+}
+#[test]
+fn log_write_failure_never_blocks_a_successful_upload() {
+    let (url, _, handle) = server(vec![(200, ok_body())]);
+    let f = Fixture::new(&url);
+    let data = f.dir.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("logs"), b"not a directory").unwrap();
+    let out = f.run(&[
+        "upload",
+        f.image.to_str().unwrap(),
+        "--format",
+        "json",
+        "--no-copy",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    handle.join().unwrap();
+}
+#[test]
+fn concurrent_cli_uploads_produce_valid_shared_json_lines() {
+    let replies = (0..8).map(|_| (200, ok_body())).collect();
+    let (url, seen, handle) = server(replies);
+    let f = Fixture::new(&url);
+    let mut children = vec![];
+    for _ in 0..8 {
+        children.push(
+            f.command()
+                .args([
+                    "upload",
+                    f.image.to_str().unwrap(),
+                    "--format",
+                    "json",
+                    "--no-copy",
+                    "--no-history",
+                ])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap(),
+        );
+    }
+    for mut child in children {
+        assert!(child.wait().unwrap().success());
+    }
+    handle.join().unwrap();
+    assert_eq!(seen.lock().unwrap().len(), 8);
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entries: Vec<serde_json::Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(entries.len(), 16);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry["result"] == "success")
+            .count(),
+        8
+    );
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry["result"] == "started")
+            .count(),
+        8
+    );
+}
+#[test]
+fn serve_request_errors_are_logged_without_payloads() {
+    let f = Fixture::new("https://unused.test");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let mut child = f
+        .command()
+        .args([
+            "serve",
+            "--bind",
+            "127.0.0.1",
+            "--port",
+            &port.to_string(),
+            "--no-history",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stream = None;
+    for _ in 0..100 {
+        if let Ok(connection) = TcpStream::connect(("127.0.0.1", port)) {
+            stream = Some(connection);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let mut stream = stream.expect("serve did not start");
+    let body = br#"{"list":"private-payload"}"#;
+    write!(
+        stream,
+        "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        String::from_utf8_lossy(body)
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(response.contains("400"));
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    assert!(!log.contains("private-payload"));
+    let entry: serde_json::Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
+    assert_eq!(entry["event"], "serve_error");
+    assert_eq!(entry["stage"], "serve");
+    assert_eq!(entry["error_code"], "invalid_response");
+    assert_eq!(entry["surface"], "editor");
+}
+#[test]
+fn serve_startup_failure_is_logged() {
+    let f = Fixture::new("https://unused.test");
+    std::fs::write(&f.config, "version=1\nbroken = '").unwrap();
+    let out = f.run(&["serve"]);
+    assert!(!out.status.success());
+    let log = std::fs::read_to_string(f.dir.path().join("data/logs/upload.log")).unwrap();
+    let entry: serde_json::Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
+    assert_eq!(entry["event"], "serve_startup");
+    assert_eq!(entry["stage"], "startup");
+    assert!(!log.contains("broken"));
 }
 #[test]
 fn rust_version_and_config_do_not_require_storage_credentials() {

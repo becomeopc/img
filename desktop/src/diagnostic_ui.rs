@@ -23,7 +23,7 @@ impl ImgDesktop {
             .child(label("诊断与恢复", 16., TEXT).font_weight(FontWeight::SEMIBOLD))
             .child(label(
                 if self.queue.persistence_ok {
-                    "队列正常；保留最近两份有效备份。诊断文件不包含图片与凭据。"
+                    "队列正常；保留最近两份有效备份。诊断包包含近期上传日志、应用与系统信息，以及脱敏后的设置摘要；不包含图片、文件内容、凭据或链接参数。"
                 } else {
                     "队列未能安全保存，上传已停止。恢复前会保留当前队列文件。"
                 },
@@ -39,7 +39,7 @@ impl ImgDesktop {
                     .flex()
                     .gap(px(10.))
                     .child(
-                        action("export-diagnostics", "导出诊断")
+                        action("export-diagnostics", "导出诊断包")
                             .on_click(cx.listener(|this, _, _, cx| this.export_diagnostics(cx))),
                     )
                     .child(
@@ -60,17 +60,26 @@ impl ImgDesktop {
             .into_any_element()
     }
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
-        let bytes = crate::diagnostics::report(&self.queue.items);
-        let selected = cx.prompt_for_new_path(&self.root, Some("img-diagnostics.json"));
+        let filename = format!(
+            "img-diagnostics-{}.json",
+            chrono::Local::now().format("%Y%m%d-%H%M%S")
+        );
+        let selected = cx.prompt_for_new_path(&self.root, Some(&filename));
+        let root = self.root.clone();
+        let config = crate::storage::config_path().ok();
+        let items = self.queue.items.clone();
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(path))) = selected.await {
                 let result = cx
                     .background_executor()
-                    .spawn(async move { std::fs::write(path, bytes) })
+                    .spawn(async move {
+                        let bytes = crate::diagnostics::bundle(&root, config.as_deref(), &items)?;
+                        crate::diagnostics::write_bundle(&path, &bytes)
+                    })
                     .await;
                 let _ = this.update(cx, |this, cx| match result {
-                    Ok(()) => this.message("诊断已导出", false, cx),
-                    Err(_) => this.message("无法保存诊断文件，请检查目录权限", true, cx),
+                    Ok(()) => this.message("诊断包已导出，可附到问题反馈中", false, cx),
+                    Err(_) => this.message("无法生成诊断包，请检查目录权限", true, cx),
                 });
             }
         })

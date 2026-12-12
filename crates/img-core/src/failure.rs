@@ -20,6 +20,27 @@ pub enum ErrorCode {
     Cancelled,
     Unknown,
 }
+impl ErrorCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidConfig => "invalid_config",
+            Self::Authentication => "authentication",
+            Self::Permission => "permission",
+            Self::Network => "network",
+            Self::Timeout => "timeout",
+            Self::RateLimited => "rate_limited",
+            Self::Conflict => "conflict",
+            Self::TooLarge => "too_large",
+            Self::InvalidImage => "invalid_image",
+            Self::FileNotFound => "file_not_found",
+            Self::Io => "io",
+            Self::Server => "server",
+            Self::InvalidResponse => "invalid_response",
+            Self::Cancelled => "cancelled",
+            Self::Unknown => "unknown",
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Failure {

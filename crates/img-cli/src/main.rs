@@ -111,6 +111,21 @@ fn provider(cfg: &Config, name: &str) -> Result<Provider> {
     let (name, p) = cfg.selected(name)?;
     Provider::new(name, p)
 }
+fn setup(path: &Path, target: &str) -> Result<(Config, Provider)> {
+    let result = (|| {
+        let cfg = load(path)?;
+        let p = provider(&cfg, target)?;
+        Ok::<_, anyhow::Error>((cfg, p))
+    })();
+    if let Err(error) = &result {
+        let failure = img_core::failure::Failure::from_error(
+            error,
+            img_core::failure::ErrorCode::InvalidConfig,
+        );
+        img_core::upload_log::setup_failure(target, &failure);
+    }
+    result
+}
 fn report(
     cfg: &Config,
     format: &str,
@@ -222,11 +237,10 @@ fn run(cli: Cli, control: &Control) -> Result<i32> {
             interval,
             new_only,
         } => {
-            let cfg = load(&path)?;
-            let provider = provider(&cfg, &processing.provider)?;
+            let (cfg, p) = setup(&path, &processing.provider)?;
             return watch::run(
                 &directory,
-                &provider,
+                &p,
                 &cfg.upload,
                 &processing.options(),
                 interval,
@@ -326,11 +340,15 @@ fn run(cli: Cli, control: &Control) -> Result<i32> {
             })();
             let (cfg, p) = match setup {
                 Ok(value) => value,
-                Err(error) if v.format.as_deref() == Some("json") => {
+                Err(error) => {
                     let failure = img_core::failure::Failure::from_error(
                         &error,
                         img_core::failure::ErrorCode::InvalidConfig,
                     );
+                    img_core::upload_log::setup_failure(&v.processing.provider, &failure);
+                    if v.format.as_deref() != Some("json") {
+                        return Err(error);
+                    }
                     let results: Vec<_> = v
                         .files
                         .iter()
@@ -339,7 +357,6 @@ fn run(cli: Cli, control: &Control) -> Result<i32> {
                     println!("{}", output::render("json", &results, false)?);
                     return Ok(2);
                 }
-                Err(error) => return Err(error),
             };
             let mut opts = v.processing.options();
             opts.name = v.name;
@@ -428,8 +445,7 @@ fn run(cli: Cli, control: &Control) -> Result<i32> {
                 println!("{}", serde_json::json!({"path": output}));
                 return Ok(0);
             }
-            let cfg = load(&path)?;
-            let p = provider(&cfg, &v.processing.provider)?;
+            let (cfg, p) = setup(&path, &v.processing.provider)?;
             let image = platform::screenshot(v.region, v.window)?;
             let results = upload::run(
                 &p,
@@ -468,8 +484,7 @@ fn run(cli: Cli, control: &Control) -> Result<i32> {
                     "report destination already exists; choose a new file"
                 );
             }
-            let cfg = load(&path)?;
-            let p = provider(&cfg, &v.processing.provider)?;
+            let (cfg, p) = setup(&path, &v.processing.provider)?;
             let opts = v.processing.options_for("rewrite");
             let mut total_ok = 0;
             let mut total_failed = 0;
@@ -545,16 +560,29 @@ fn run(cli: Cli, control: &Control) -> Result<i32> {
             });
         }
         Command::Serve(v) => {
-            let cfg = load(&path)?;
-            let p = provider(&cfg, &v.processing.provider)?;
-            serve::run(
-                p,
-                cfg.upload,
-                v.processing.options_for("editor"),
-                &v.bind,
-                v.port,
-                control.clone(),
-            )?;
+            let target = v.processing.provider.clone();
+            let result = (|| -> Result<()> {
+                let cfg = load(&path)?;
+                let p = provider(&cfg, &v.processing.provider)?;
+                serve::run(
+                    p,
+                    cfg.upload,
+                    v.processing.options_for("editor"),
+                    &v.bind,
+                    v.port,
+                    control.clone(),
+                )
+            })();
+            if let Err(error) = result {
+                if !control.is_cancelled() {
+                    let failure = img_core::failure::Failure::from_error(
+                        &error,
+                        img_core::failure::ErrorCode::Unknown,
+                    );
+                    img_core::upload_log::startup_failure(&target, &failure);
+                }
+                return Err(error);
+            }
         }
     }
     Ok(0)

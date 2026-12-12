@@ -10,6 +10,7 @@ pub mod provider;
 pub mod references;
 mod reuse;
 pub mod upload;
+pub mod upload_log;
 
 pub mod index;
 

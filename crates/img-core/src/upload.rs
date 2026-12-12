@@ -3,6 +3,7 @@ use crate::{
     control::Control,
     media, network, pathgen,
     provider::{Provider, Request, UploadError},
+    upload_log,
 };
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,7 @@ fn zero(n: &u64) -> bool {
 #[derive(Clone, Default)]
 pub struct Options {
     pub recipe: Option<media::Recipe>,
+    pub surface: Option<String>,
     pub reuse: bool,
     pub force: bool,
     pub record_origin: Option<String>,
@@ -96,15 +98,36 @@ pub fn run(
                     if i >= files.len() {
                         break;
                     }
-                    let r = one(p, c, &files[i], o, control).unwrap_or_else(|e| {
-                        FileResult::failure(
-                            &files[i],
-                            crate::failure::Failure::from_error(
-                                &e,
-                                crate::failure::ErrorCode::Unknown,
-                            ),
-                        )
-                    });
+                    let r = match one(p, c, &files[i], o, control) {
+                        Ok(result) => result,
+                        Err(error) => {
+                            let attempted = error.downcast_ref::<AlreadyAttempted>();
+                            let mut failure = attempted
+                                .map(|error| {
+                                    crate::failure::Failure::from_error(
+                                        &error.0,
+                                        crate::failure::ErrorCode::Unknown,
+                                    )
+                                })
+                                .unwrap_or_else(|| {
+                                    crate::failure::Failure::from_error(
+                                        &error,
+                                        crate::failure::ErrorCode::Unknown,
+                                    )
+                                });
+                            if control.is_cancelled() {
+                                failure = crate::failure::Failure::new(
+                                    crate::failure::ErrorCode::Cancelled,
+                                );
+                            }
+                            // Provider errors are already logged per attempt.
+                            if attempted.is_none() && error.downcast_ref::<UploadError>().is_none()
+                            {
+                                upload_log::prepare_failure(&files[i], p, o, &failure);
+                            }
+                            FileResult::failure(&files[i], failure)
+                        }
+                    };
                     result.lock().unwrap()[i] = r;
                 }
             });
@@ -112,6 +135,22 @@ pub fn run(
     });
     result.into_inner().unwrap()
 }
+
+#[derive(Debug)]
+struct AlreadyAttempted(anyhow::Error);
+
+impl std::fmt::Display for AlreadyAttempted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+impl std::error::Error for AlreadyAttempted {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(self.0.as_ref())
+    }
+}
+
 fn one(
     p: &Provider,
     c: &Upload,
@@ -226,11 +265,32 @@ fn one(
     let mut attempt = 0;
     let receipt = loop {
         if let Some(previous) = &previous {
+            upload_log::attempt(upload_log::Attempt {
+                provider: p,
+                options: o,
+                root: None,
+                name: &name,
+                size: data.len() as u64,
+                content_type: &processed.content_type,
+                attempt: 1,
+                duration: Duration::ZERO,
+                failure: None,
+                reused: true,
+            });
             break crate::provider::UploadReceipt {
                 url: previous.url.clone(),
                 version: previous.remote_version.clone(),
             };
         }
+        let started = std::time::Instant::now();
+        upload_log::begin(
+            p,
+            o,
+            &name,
+            data.len() as u64,
+            &processed.content_type,
+            attempt + 1,
+        );
         let result = p.upload_versioned(
             Request {
                 name: &name,
@@ -242,8 +302,39 @@ fn one(
             control,
         );
         match result {
-            Ok(url) => break url,
+            Ok(url) => {
+                upload_log::attempt(upload_log::Attempt {
+                    provider: p,
+                    options: o,
+                    root: None,
+                    name: &name,
+                    size: data.len() as u64,
+                    content_type: &processed.content_type,
+                    attempt: attempt + 1,
+                    duration: started.elapsed(),
+                    failure: None,
+                    reused: false,
+                });
+                break url;
+            }
             Err(e) => {
+                let mut failure =
+                    crate::failure::Failure::from_error(&e, crate::failure::ErrorCode::Unknown);
+                if control.is_cancelled() {
+                    failure = crate::failure::Failure::new(crate::failure::ErrorCode::Cancelled);
+                }
+                upload_log::attempt(upload_log::Attempt {
+                    provider: p,
+                    options: o,
+                    root: None,
+                    name: &name,
+                    size: data.len() as u64,
+                    content_type: &processed.content_type,
+                    attempt: attempt + 1,
+                    duration: started.elapsed(),
+                    failure: Some(&failure),
+                    reused: false,
+                });
                 if attempt >= c.retry_count
                     || !e.downcast_ref::<UploadError>().is_some_and(|e| e.retryable)
                 {
@@ -251,7 +342,11 @@ fn one(
                 }
                 attempt += 1;
                 control.stage("retrying", attempt + 1);
-                control.delay(Duration::from_secs(1u64 << ((attempt - 1).min(7))))?;
+                if let Err(error) =
+                    control.delay(Duration::from_secs(1u64 << ((attempt - 1).min(7))))
+                {
+                    return Err(AlreadyAttempted(error).into());
+                }
             }
         }
     };

@@ -31,7 +31,9 @@ Do not edit queue files while the app is running. To make a manual backup, quit 
 
 ## Export diagnostics
 
-Use the diagnostic export option in the app. The record contains only version, error categories, and operation stages, excluding credentials, request bodies, and URL query parameters. It is not a full log or a queue backup. Add reproduction steps and the OS version when reporting an issue.
+Every CLI, desktop and `img serve` upload attempt is appended to `logs/upload.log` in the application data directory, including local preparation failures. Each JSON Lines entry records the time, provider name and type, target host, HTTP status or equivalent error code, error summary, file size and type. File names, image contents, credentials, request bodies, URL paths and query parameters are never recorded. Each log is capped at 1 MiB with one rotated file.
+
+Open Settings → Diagnostics & recovery and choose Export diagnostic bundle. The bundle contains recent upload logs, the app version, operating system information and a redacted settings summary. It excludes images, file contents, credentials and URL parameters. Export it right after reproducing the issue and attach it to your GitHub issue. Uploads through `img serve` from Obsidian write to the same log.
 
 ## Configuration and CLI
 

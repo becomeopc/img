@@ -4,6 +4,7 @@ pub mod backup;
 pub mod cache;
 pub mod catalog;
 pub mod credentials;
+pub mod diagnostic_log;
 pub mod files;
 mod legacy_cache;
 pub mod migration;

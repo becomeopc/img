@@ -251,6 +251,7 @@ pub struct Processing {
 impl Processing {
     pub fn options_for(&self, origin: &str) -> img_core::upload::Options {
         let mut options = self.options();
+        options.surface = Some(origin.into());
         if options.record_origin.as_deref() == Some("cli") {
             options.record_origin = Some(origin.into());
         }

@@ -70,6 +70,37 @@ pub struct Request<'a> {
     pub overwrite: bool,
 }
 impl Provider {
+    pub fn kind(&self) -> &str {
+        &self.cfg.kind
+    }
+    /// Host and non-default port only: never paths, userinfo, query strings or fragments.
+    pub fn diagnostic_endpoint(&self) -> String {
+        let raw = match self.cfg.kind.as_str() {
+            "s3" if self.cfg.endpoint.is_empty() => {
+                let region = if self.cfg.region.is_empty() {
+                    "auto"
+                } else {
+                    &self.cfg.region
+                };
+                format!("https://s3.{region}.amazonaws.com")
+            }
+            "s3" => self.cfg.endpoint.clone(),
+            "github" => self.github_api.clone(),
+            "http" => self.cfg.url.clone(),
+            "webdav" => self.cfg.endpoint.clone(),
+            _ => return String::new(),
+        };
+        let Ok(url) = url::Url::parse(&raw) else {
+            return String::new();
+        };
+        let Some(host) = url.host_str() else {
+            return String::new();
+        };
+        match url.port() {
+            Some(port) => format!("{host}:{port}"),
+            None => host.to_owned(),
+        }
+    }
     /// Identity describes the object namespace, never credentials or a CDN URL.
     pub fn namespace(&self) -> String {
         let c = &self.cfg;
@@ -253,6 +284,14 @@ impl Provider {
         }
         .into()
     }
+    fn invalid_response(&self, status: u16, message: impl std::fmt::Display) -> anyhow::Error {
+        UploadError {
+            message: self.cfg.sanitize(&format!("{message}")),
+            retryable: false,
+            failure: crate::failure::Failure::http(status),
+        }
+        .into()
+    }
     pub fn upload(&self, r: Request<'_>, control: &Control) -> Result<String> {
         self.upload_versioned(r, control).map(|receipt| receipt.url)
     }
@@ -345,18 +384,23 @@ impl Provider {
             )
             .body(body)
             .send()?;
-        let doc: serde_json::Value =
-            serde_json::from_slice(&self.response(response, "HTTP upload")?)
-                .context("invalid HTTP JSON response")?;
+        let status = response.status().as_u16();
+        let bytes = self.response(response, "HTTP upload")?;
+        let doc: serde_json::Value = serde_json::from_slice(&bytes).map_err(|error| {
+            self.invalid_response(status, format!("invalid HTTP JSON response: {error}"))
+        })?;
         let mut value = &doc;
         for key in self.cfg.url_json_path.split('.') {
-            value = value.get(key).context("URL JSON path not found")?;
+            value = value
+                .get(key)
+                .ok_or_else(|| self.invalid_response(status, "URL JSON path not found"))?;
         }
-        let url = value
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .context("URL JSON path is not a non-empty string")?;
-        network::secure_url(url, self.cfg.allow_insecure)?;
+        let url = value.as_str().filter(|s| !s.is_empty()).ok_or_else(|| {
+            self.invalid_response(status, "URL JSON path is not a non-empty string")
+        })?;
+        network::secure_url(url, self.cfg.allow_insecure).map_err(|error| {
+            self.invalid_response(status, format!("invalid public URL: {error}"))
+        })?;
         Ok(url.into())
     }
     fn repository_endpoint(&self) -> String {

@@ -2,8 +2,10 @@ use anyhow::{Context, Result, ensure};
 use img_core::{
     config::Upload,
     control::Control,
+    failure::{ErrorCode, Failure},
     provider::Provider,
     upload::{self, Options},
+    upload_log,
 };
 use serde::Deserialize;
 use std::{
@@ -133,10 +135,23 @@ pub fn run(
             let o = &o;
             let control = &control;
             scope.spawn(move||{while !control.is_cancelled(){let mut request=match server.recv_timeout(Duration::from_millis(100)){Ok(Some(r))=>r,Ok(None)=>continue,Err(_)=>break};
-            let (response,status)=if request.url()!="/upload"{(serde_json::json!({"success":false,"msg":"use POST /upload"}),404)}
-            else if request.method()!=&Method::Post{(serde_json::json!({"success":false,"msg":"method not allowed"}),405)}
-            else if request.headers().iter().any(|h|h.field.equiv("Origin")){(serde_json::json!({"success":false,"msg":"browser origins are not accepted by the editor upload service"}),403)}
-            else {match handle(&mut request,p,c,o,control){Ok(v)=>(v,200),Err(e)=>(serde_json::json!({"success":false,"msg":e.to_string()}),400)}};
+            let (response,status)=if request.url()!="/upload"{
+                upload_log::serve_error(p,o,&Failure::new(ErrorCode::Unknown));
+                (serde_json::json!({"success":false,"msg":"use POST /upload"}),404)
+            }
+            else if request.method()!=&Method::Post{
+                upload_log::serve_error(p,o,&Failure::new(ErrorCode::Unknown));
+                (serde_json::json!({"success":false,"msg":"method not allowed"}),405)
+            }
+            else if request.headers().iter().any(|h|h.field.equiv("Origin")){
+                upload_log::serve_error(p,o,&Failure::new(ErrorCode::Permission));
+                (serde_json::json!({"success":false,"msg":"browser origins are not accepted by the editor upload service"}),403)
+            }
+            else {match handle(&mut request,p,c,o,control){Ok(v)=>(v,200),Err(e)=>{
+                let failure = Failure::from_error(&e, ErrorCode::InvalidResponse);
+                upload_log::serve_error(p, o, &failure);
+                (serde_json::json!({"success":false,"msg":e.to_string()}),400)
+            }}};
             let _=request.respond(json_response(response,status));
         }});
         }
