@@ -163,3 +163,15 @@
 使用 video-shotcraft 制作 46.73 秒、1920×1080 / 30 fps 的产品片，展示真实图库搜索、详情、复制链接、转换压缩、1:1 裁剪和 CLI/Skill。图片与记录使用隔离演示数据。两版复用同一视频流，无配乐版单独解析并生成 SFX 音轨；修复初稿放大模糊、CLI 停留不足和配乐开关未生效的问题。独立终检通过已确认的功能、视觉与音画技术项：两版视频流逐字节一致，SFX 外区间的无配乐版为数字静音，三处点击峰值误差小于 0.11 帧，配乐未削波。主观耳机试听仍不冒充完成。
 
 本机成片、封面与双语字幕位于 `dist/promo/0.4.0`，可编辑工程为 `target/img-0.4-promo`，独立审查报告在其 `out/review/independent-review.md`。官网加入点播视频，不自动播放；有中英文字幕，`preload="none"` 避免首屏下载视频。原生浏览器播放已验证可解码、正常推进并无错误。工作台清单按镜头与音轨拆解，七个抽验帧通过导入前后比对。Twitter 按用户后续要求停止，不作为本轮交付。
+
+## 0.4.1 诊断补丁发行（2026-12-12）
+
+`v0.4.1` 与 `desktop-v0.4.1` 指向 `1163949`。该版本合入结构化上传日志、一键诊断包和 issue #1 的排查能力，保留 0.4 全部功能。
+
+- 本地：`cargo test --workspace` 162 项通过；工作区 fmt、Clippy（`-D warnings`）通过；官网 30 页构建、13 项 Node 测试和链接/OG/站点地图验证通过。
+- `main` CI：[CLI 48951825106](https://github.com/becomeopc/img/actions/runs/48951825106) 五平台通过；[Desktop 48951825113](https://github.com/becomeopc/img/actions/runs/48951825113) 四架构通过；网站 [48951405465](https://github.com/becomeopc/img/actions/runs/48951405465) 通过。
+- 发布：[CLI release 48955569240](https://github.com/becomeopc/img/actions/runs/48955569240) 五平台构建与发布成功；[Desktop release 48955569157](https://github.com/becomeopc/img/actions/runs/48955569157) 四架构构建与发布成功。
+- 公开发行已读回为非草稿、非预发布：[CLI](https://github.com/becomeopc/img/releases/tag/v0.4.1)（5 个压缩包与校验清单）、[桌面](https://github.com/becomeopc/img/releases/tag/desktop-v0.4.1)（7 个安装/压缩包与对应 SHA-256）。
+- 下载回读并校验全部 CLI 资产及 macOS ARM64 / x86_64 DMG，SHA-256 均匹配；日志与诊断包不含图片内容、文件名、凭据、请求正文或 URL 查询参数。
+
+issue #1 尚未直接评论，等待确认后再由 maintainer 发布回复与诊断包请求。
