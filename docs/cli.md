@@ -346,7 +346,7 @@ img completion fish      # img completion fish > ~/.config/fish/completions/img.
 在文档仓库里自动把本地图片路径转 CDN URL：
 
 ```yaml
-- uses: becomeopc/img@v0.4.0
+- uses: becomeopc/img@v0.4.1
   with:
     provider-type: s3
     s3-endpoint: https://ACCOUNT.r2.cloudflarestorage.com

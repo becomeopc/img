@@ -16,7 +16,7 @@ make desktop-test
 make desktop-package # 本地 DMG / ZIP（未公证）
 ```
 
-应用的版本是 0.4.0。`--reference` 中的 128 张、SM.MS / Imgur 和容量按参考图显示，仅用于视觉预览。示例链接使用 example.com；模拟上传不进行网络请求。关闭参考预览后，通过不带参数的应用进入真实队列。
+应用的版本是 0.4.1。`--reference` 中的 128 张、SM.MS / Imgur 和容量按参考图显示，仅用于视觉预览。示例链接使用 example.com；模拟上传不进行网络请求。关闭参考预览后，通过不带参数的应用进入真实队列。
 
 ## 已接入的交互
 

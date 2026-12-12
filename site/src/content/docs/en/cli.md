@@ -8,7 +8,7 @@ order: 5
 
 ## Commands and shorthand
 
-`img <image or URL>` is shorthand for `img upload <image or URL>`. `--config <file>` is global. The complete command help below comes from the current 0.4.0 release binary.
+`img <image or URL>` is shorthand for `img upload <image or URL>`. `--config <file>` is global. The complete command help below comes from the current 0.4.1 release binary.
 
 ## Processing and output
 

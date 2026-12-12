@@ -338,7 +338,7 @@ img completion fish      # img completion fish > ~/.config/fish/completions/img.
 In a documentation repository, this Action automatically rewrites local image paths in Markdown to CDN URLs on every push:
 
 ```yaml
-- uses: becomeopc/img@v0.4.0
+- uses: becomeopc/img@v0.4.1
   with:
     provider-type: s3
     s3-endpoint: https://ACCOUNT.r2.cloudflarestorage.com
