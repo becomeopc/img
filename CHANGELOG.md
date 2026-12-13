@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/becomeopc/img/compare/v0.5.0...v0.5.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **release:** parse workspace version with the release-please anchor ([#4](https://github.com/becomeopc/img/issues/4)) ([67c6331](https://github.com/becomeopc/img/commit/67c6331226a3c77233c2d38f38ba96978655ee32))
+
 ## [0.5.0](https://github.com/becomeopc/img/compare/v0.4.1...v0.5.0) (2026-12-13)
 
 
