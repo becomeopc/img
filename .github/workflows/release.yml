@@ -46,7 +46,7 @@ jobs:
       - name: Verify release version
         shell: bash
         run: |
-          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -1)
           test "$RELEASE_VERSION" = "$version"
           test "$RELEASE_TAG" = "v$version"
       - name: Linux credential store dependencies
