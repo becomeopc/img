@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/becomeopc/img/compare/v0.5.1...v0.6.0) (2026-12-13)
+
+
+### Features
+
+* **install:** harden install scripts with channel detection and sha256 verification ([#6](https://github.com/becomeopc/img/issues/6)) ([f674733](https://github.com/becomeopc/img/commit/f674733f0fd546a9688138804fe274e978fa7f70))
+
 ## [0.5.1](https://github.com/becomeopc/img/compare/v0.5.0...v0.5.1) (2026-12-13)
 
 
