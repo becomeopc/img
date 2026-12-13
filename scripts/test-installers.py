@@ -46,6 +46,17 @@ products = ['cli'] if opts.cli_only else ['gui'] if opts.gui_only else ['cli', '
 if system != 'Darwin' and products != ['cli']:
     raise SystemExit('Use --cli-only outside macOS')
 
+for installer_name in ('install.sh', 'install.ps1'):
+    source = (ROOT / installer_name).read_text()
+    assert 'https://becomeopc.com/dl/img/latest' in source, installer_name
+    assert 'becomeopc.com/api/v1/releases/public/products/img/latest' in source, installer_name
+    assert 'github.com' not in source, installer_name
+    assert 'releases.atom' not in source, installer_name
+    assert 'api.github.com' not in source, installer_name
+    assert '/releases/latest' not in source, installer_name
+    assert '/releases/download' not in source, installer_name
+print('installers: BecomeOPC download source and no GitHub release fallbacks')
+
 
 def run(argv, env, cwd, success=True):
     result = subprocess.run(argv, env=env, cwd=cwd, capture_output=True, text=True, timeout=30)

@@ -1,22 +1,29 @@
 name: CLI release
+
 on:
-  push:
-    tags: ["v*"]
-  workflow_dispatch:
+  workflow_call:
     inputs:
       tag:
-        description: Existing CLI tag to rebuild and publish (for example v0.4.1)
+        description: Release tag created by release-please (for example v0.5.0)
         required: true
         type: string
+      version:
+        description: Semantic version without the v prefix
+        required: true
+        type: string
+
 permissions:
   contents: read
+
 concurrency:
-  group: cli-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  group: img-cli-release-${{ inputs.tag }}
   cancel-in-progress: false
+
 jobs:
   package:
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_VERSION: ${{ inputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,15 +42,13 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-      - name: Verify tag matches workspace version
+          ref: refs/tags/${{ inputs.tag }}
+      - name: Verify release version
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
-          test "$RELEASE_TAG" = "v$version" || {
-            echo "Tag $RELEASE_TAG does not match workspace version $version" >&2
-            exit 1
-          }
+          test "$RELEASE_VERSION" = "$version"
+          test "$RELEASE_TAG" = "v$version"
       - name: Linux credential store dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
@@ -77,32 +82,43 @@ jobs:
           name: cli-${{ matrix.target }}
           path: dist/cli/${{ matrix.target }}/
           if-no-files-found: error
-  publish:
+  stage:
     needs: package
-    if: github.ref_type == 'tag' || inputs.tag != ''
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: cli-*
           path: packages
-      - name: Verify and publish all CLI targets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      - name: Verify and stage CLI artifacts
         run: |
-          set -eu
-          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists; refusing to overwrite." >&2
-            exit 1
-          fi
-          for dir in packages/cli-*; do (cd "$dir" && sha256sum -c checksums.txt); done
-          cat packages/cli-*/checksums.txt > packages/checksums.txt
-          gh release create "$RELEASE_TAG" packages/cli-*/*.tar.gz packages/cli-*/*.zip packages/checksums.txt --verify-tag --notes-file docs/CLI-RELEASE-NOTES.md --generate-notes --latest --title "img CLI ${RELEASE_TAG#v}"
+          set -euo pipefail
+          for directory in packages/cli-*; do
+            (cd "$directory" && sha256sum -c checksums.txt)
+            case "$(basename "$directory")" in
+              cli-aarch64-apple-darwin) expected=img_darwin_arm64.tar.gz ;;
+              cli-x86_64-apple-darwin) expected=img_darwin_amd64.tar.gz ;;
+              cli-x86_64-unknown-linux-gnu) expected=img_linux_amd64.tar.gz ;;
+              cli-aarch64-unknown-linux-gnu) expected=img_linux_arm64.tar.gz ;;
+              cli-x86_64-pc-windows-msvc) expected=img_windows_amd64.zip ;;
+              *) echo "unexpected CLI artifact: $directory" >&2; exit 1 ;;
+            esac
+            actual=$(find "$directory" -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.zip' \) -printf '%f\n')
+            test "$actual" = "$expected" || {
+              echo "CLI artifact $directory contains $actual, expected $expected" >&2
+              exit 1
+            }
+          done
+          mkdir -p release-assets
+          find packages -mindepth 2 -maxdepth 2 -type f \( -name '*.tar.gz' -o -name '*.zip' \) -exec cp {} release-assets/ \;
+          cat packages/cli-*/checksums.txt | sort -k2 > release-assets/checksums.txt
+          archives=$(find release-assets -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.zip' \) | wc -l)
+          test "$archives" -eq 5
+          test "$(wc -l < release-assets/checksums.txt)" -eq 5
+          (cd release-assets && sha256sum -c checksums.txt)
+          test -z "$(find release-assets -maxdepth 1 -type f -printf '%f\n' | sort | uniq -d)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: img-cli-release
+          path: release-assets/
+          if-no-files-found: error
