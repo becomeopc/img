@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parent.parent
 os.chdir(root)
 version = re.search(r'^version = "([^"]+)"', (root/'Cargo.toml').read_text(), re.M)[1]
 if os.environ.get('GITHUB_REF_TYPE') == 'tag':
-    assert os.environ['GITHUB_REF_NAME'] == 'desktop-v' + version
+    assert os.environ['GITHUB_REF_NAME'] == 'v' + version
 windows = platform.system() == 'Windows'
 assert platform.system() in ('Windows', 'Linux')
 assert platform.machine().lower() in ('amd64','x86_64')

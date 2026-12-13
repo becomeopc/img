@@ -7,8 +7,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$repo = if ($env:IMG_REPO) { $env:IMG_REPO } else { "becomeopc/img" }
 $version = if ($env:IMG_VERSION) { $env:IMG_VERSION } else { "latest" }
+$downloadBase = if ($env:IMG_DOWNLOAD_BASE) { $env:IMG_DOWNLOAD_BASE } else { "https://becomeopc.com/dl/img/latest" }
+$releaseApi = if ($env:IMG_RELEASE_API) { $env:IMG_RELEASE_API } else { "https://becomeopc.com/api/v1/releases/public/products/img/latest" }
 $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
 
 if ($architecture -ne "x64") {
@@ -16,16 +17,18 @@ if ($architecture -ne "x64") {
 }
 
 if ($Product -eq "gui") {
-    if ($version -eq "latest") {
-        $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=100"
-        $release = $releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^desktop-v\d+\.\d+\.\d+$' } | Sort-Object { [version]($_.tag_name -replace '^desktop-v','') } -Descending | Select-Object -First 1
-        if (-not $release) { throw "No desktop release is available." }
-        $version = $release.tag_name -replace '^desktop-v',''
-    }
     $version = $version -replace '^(desktop-v|v)',''
+    if ($env:IMG_LOCAL_PACKAGE_DIR) {
+        if ($version -eq "latest") { throw "Set IMG_VERSION when installing a local GUI package" }
+    } elseif ($version -eq "latest") {
+        $release = Invoke-RestMethod -Uri $releaseApi
+        $version = $release.release.version
+    } else {
+        throw "Version pinning is not supported; the platform serves the latest release."
+    }
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version" }
     $asset = "img-desktop_${version}_windows_x86_64.exe"
-    $baseUrl = "https://github.com/$repo/releases/download/desktop-v$version"
+    $baseUrl = $downloadBase
     $tempDir = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $tempDir | Out-Null
     try {
@@ -47,12 +50,10 @@ if ($Product -eq "gui") {
 }
 
 $asset = "img_windows_amd64.zip"
-if ($version -eq "latest") {
-    $baseUrl = "https://github.com/$repo/releases/latest/download"
-} else {
-    $tag = if ($version.StartsWith("v")) { $version } else { "v$version" }
-    $baseUrl = "https://github.com/$repo/releases/download/$tag"
+if (-not $env:IMG_LOCAL_PACKAGE_DIR -and $version -ne "latest") {
+    throw "Version pinning is not supported; the platform serves the latest release."
 }
+$baseUrl = $downloadBase
 
 $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("img-install-" + [guid]::NewGuid().ToString("N"))
 $archive = Join-Path $tempDir $asset

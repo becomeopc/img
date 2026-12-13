@@ -1,22 +1,29 @@
 name: Desktop release
+
 on:
-  push:
-    tags: ["desktop-v*"]
-  workflow_dispatch:
+  workflow_call:
     inputs:
       tag:
-        description: Existing desktop tag to rebuild and publish (for example desktop-v0.4.1)
+        description: Release tag created by release-please (for example v0.5.0)
         required: true
         type: string
+      version:
+        description: Semantic version without the v prefix
+        required: true
+        type: string
+
 permissions:
   contents: read
+
 concurrency:
-  group: desktop-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  group: img-desktop-release-${{ inputs.tag }}
   cancel-in-progress: false
+
 jobs:
   package:
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_VERSION: ${{ inputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,15 +45,13 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-      - name: Verify tag matches workspace version
+          ref: refs/tags/${{ inputs.tag }}
+      - name: Verify release version
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
-          test "$RELEASE_TAG" = "desktop-v$version" || {
-            echo "Tag $RELEASE_TAG does not match desktop version $version" >&2
-            exit 1
-          }
+          test "$RELEASE_VERSION" = "$version"
+          test "$RELEASE_TAG" = "v$version"
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig1-dev libssl-dev libasound2-dev libvulkan-dev libgit2-dev cmake clang pkg-config xvfb mesa-vulkan-drivers
@@ -132,38 +137,62 @@ jobs:
           security default-keychain -d user -s login.keychain-db || true
           security delete-keychain "$RUNNER_TEMP/img-signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/img-signing.p12"
-  publish:
-    if: github.ref_type == 'tag' || inputs.tag != ''
+  stage:
     needs: package
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: desktop-*
           path: packages
-      - name: Publish both architectures together
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      - name: Verify and stage desktop artifacts
         run: |
-          set -eu
-          case "$RELEASE_TAG" in
-            desktop-v*) ;;
-            *) echo "Expected a desktop-v* tag, got $RELEASE_TAG" >&2; exit 1 ;;
-          esac
-          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists; refusing to overwrite." >&2
-            exit 1
-          fi
-          for arch in arm64 x86_64 windows-x86_64 linux-x86_64; do
-            (cd "packages/desktop-$arch" && sha256sum -c ./*.sha256)
+          set -euo pipefail
+          for directory in packages/desktop-*; do
+            (cd "$directory" && sha256sum -c ./*.sha256)
+            case "$(basename "$directory")" in
+              desktop-arm64)
+                expected=$(printf '%s\n' \
+                  "img-desktop_${RELEASE_VERSION}_macos_arm64.dmg" \
+                  "img-desktop_${RELEASE_VERSION}_macos_arm64.zip" | sort)
+                ;;
+              desktop-x86_64)
+                expected=$(printf '%s\n' \
+                  "img-desktop_${RELEASE_VERSION}_macos_x86_64.dmg" \
+                  "img-desktop_${RELEASE_VERSION}_macos_x86_64.zip" | sort)
+                ;;
+              desktop-linux-x86_64)
+                expected="img-desktop_${RELEASE_VERSION}_linux_x86_64.deb"
+                ;;
+              desktop-windows-x86_64)
+                expected=$(printf '%s\n' \
+                  "img-desktop_${RELEASE_VERSION}_windows_x86_64.exe" \
+                  "img-desktop_${RELEASE_VERSION}_windows_x86_64.zip" | sort)
+                ;;
+              *)
+                echo "unexpected desktop artifact: $directory" >&2
+                exit 1
+                ;;
+            esac
+            actual=$(find "$directory" -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.deb' \) -printf '%f\n' | sort)
+            test "$actual" = "$expected" || {
+              echo "desktop artifact $directory contains $actual, expected $expected" >&2
+              exit 1
+            }
           done
-          mapfile -t assets < <(find packages -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.deb' -o -name '*.sha256' \))
-          gh release create "$RELEASE_TAG" "${assets[@]}" --verify-tag --notes-file desktop/RELEASE-NOTES.md --generate-notes --latest=false --title "img desktop ${RELEASE_TAG#desktop-v}"
+          mkdir -p release-assets
+          find packages -mindepth 2 -maxdepth 2 -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.deb' -o -name '*.sha256' \) -exec cp {} release-assets/ \;
+          packages_count=$(find release-assets -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.deb' \) | wc -l)
+          checksums=$(find release-assets -maxdepth 1 -type f -name '*.sha256' | wc -l)
+          test "$packages_count" -eq 7
+          test "$checksums" -eq 7
+          for checksum in release-assets/*.sha256; do
+            (cd release-assets && sha256sum -c "$(basename "$checksum")")
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: img-desktop-release
+          path: release-assets/
+          if-no-files-found: error

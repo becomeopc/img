@@ -9,10 +9,10 @@ use std::{
 };
 
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPOSITORY: &str = "https://github.com/becomeopc/img";
-pub const RELEASES_PAGE: &str = "https://github.com/becomeopc/img/releases";
-const RELEASES_FEED: &str = "https://github.com/becomeopc/img/releases.atom";
-const RELEASES_API: &str = "https://api.github.com/repos/becomeopc/img/releases?per_page=30";
+pub const RELEASES_PAGE: &str = "https://becomeopc.com/img";
+const RELEASE_API: &str = "https://becomeopc.com/api/v1/releases/public/products/img/latest";
+const DOWNLOAD_PREFIX: &str = "https://becomeopc.com/dl/img/latest/";
+const CDN_PREFIX: &str = "https://downloads.becomeopc.com/img/";
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -21,20 +21,31 @@ pub struct Update {
     pub page: String,
     pub asset: String,
     pub size: u64,
+    sha256: String,
+    url: String,
 }
+
+#[derive(Deserialize)]
+struct LatestRelease {
+    release: Release,
+    artifacts: Vec<Artifact>,
+}
+
 #[derive(Deserialize)]
 struct Release {
-    tag_name: String,
-    draft: bool,
-    prerelease: bool,
-    assets: Vec<Asset>,
+    version: String,
 }
+
 #[derive(Deserialize)]
-struct Asset {
-    name: String,
-    size: u64,
-    browser_download_url: String,
+struct Artifact {
+    filename: String,
+    role: String,
+    size_bytes: u64,
+    sha256: String,
+    cdn_url: String,
+    download_url: String,
 }
+
 fn architecture() -> &'static str {
     if cfg!(target_arch = "aarch64") {
         "arm64"
@@ -52,53 +63,47 @@ fn asset_name(version: &str, os: &str, arch: &str) -> String {
     format!("img-desktop_{version}_{os}_{arch}.{extension}")
 }
 
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn valid_cdn_url(value: &str, asset: &str) -> bool {
+    value.starts_with(CDN_PREFIX)
+        && value.ends_with(&format!("/{asset}"))
+        && !value.contains('?')
+        && !value.contains('#')
+}
+
 fn select_release(bytes: &[u8], current: &str, os: &str, arch: &str) -> Result<Option<Update>> {
-    let releases: Vec<Release> =
+    let latest: LatestRelease =
         serde_json::from_slice(bytes).context("更新服务返回了无法读取的信息")?;
     let current = Version::parse(current)?;
-    let mut available = vec![];
-    for release in releases {
-        if release.draft || release.prerelease {
-            continue;
-        }
-        let Some(version) = release
-            .tag_name
-            .strip_prefix("desktop-v")
-            .and_then(|s| Version::parse(s).ok())
-        else {
-            continue;
-        };
-        if version <= current || !version.pre.is_empty() {
-            continue;
-        }
-        let name = asset_name(&version.to_string(), os, arch);
-        let base = format!("{REPOSITORY}/releases/download/desktop-v{version}");
-        if let Some(asset) = release.assets.iter().find(|a| {
-            a.name == name
-                && a.size > 0
-                && a.size <= MAX_DOWNLOAD
-                && a.browser_download_url == format!("{base}/{name}")
-        }) {
-            if !release.assets.iter().any(|a| {
-                a.name == format!("{name}.sha256")
-                    && a.size <= 1024
-                    && a.browser_download_url == format!("{base}/{name}.sha256")
-            }) {
-                continue;
-            }
-            available.push((
-                version.clone(),
-                Update {
-                    version: version.to_string(),
-                    page: format!("{REPOSITORY}/releases/tag/desktop-v{version}"),
-                    asset: name,
-                    size: asset.size,
-                },
-            ));
-        }
+    let version = Version::parse(&latest.release.version).context("更新服务返回了无效版本")?;
+    if version <= current || !version.pre.is_empty() {
+        return Ok(None);
     }
-    available.sort_by(|a, b| a.0.cmp(&b.0));
-    Ok(available.pop().map(|(_, update)| update))
+    let version_text = version.to_string();
+    let asset = asset_name(&version_text, os, arch);
+    let expected_download = format!("{DOWNLOAD_PREFIX}{asset}");
+    let Some(artifact) = latest.artifacts.iter().find(|artifact| {
+        artifact.filename == asset
+            && artifact.role == "binary"
+            && artifact.size_bytes > 0
+            && artifact.size_bytes <= MAX_DOWNLOAD
+            && valid_sha256(&artifact.sha256)
+            && artifact.download_url == expected_download
+            && valid_cdn_url(&artifact.cdn_url, &asset)
+    }) else {
+        return Ok(None);
+    };
+    Ok(Some(Update {
+        version: version_text,
+        page: RELEASES_PAGE.to_string(),
+        asset,
+        size: artifact.size_bytes,
+        sha256: artifact.sha256.clone(),
+        url: artifact.cdn_url.clone(),
+    }))
 }
 
 fn curl(url: &str, timeout: &str) -> Command {
@@ -127,79 +132,21 @@ fn curl(url: &str, timeout: &str) -> Command {
     command
 }
 
-fn select_feed(bytes: &[u8], current: &str) -> Result<Option<Update>> {
-    let current = Version::parse(current)?;
-    let prefix = format!("{REPOSITORY}/releases/tag/desktop-v");
-    let mut reader = quick_xml::Reader::from_reader(bytes);
-    let mut versions = vec![];
-    loop {
-        match reader.read_event() {
-            Ok(
-                quick_xml::events::Event::Empty(element) | quick_xml::events::Event::Start(element),
-            ) if element.local_name().as_ref() == b"link" => {
-                for attribute in element.attributes().flatten() {
-                    if attribute.key.as_ref() != b"href" {
-                        continue;
-                    }
-                    let value = attribute.decoded_and_normalized_value(
-                        quick_xml::XmlVersion::Implicit1_0,
-                        reader.decoder(),
-                    )?;
-                    if let Some(version) = value
-                        .strip_prefix(&prefix)
-                        .and_then(|v| Version::parse(v).ok())
-                        && version > current
-                        && version.pre.is_empty()
-                    {
-                        versions.push(version);
-                    }
-                }
-            }
-            Ok(quick_xml::events::Event::Eof) => break,
-            Err(_) => anyhow::bail!("无法读取版本页面，请稍后重试"),
-            _ => {}
-        }
-    }
-    versions.sort();
-    Ok(versions.pop().map(|version| Update {
-        version: version.to_string(),
-        page: format!("{prefix}{version}"),
-        asset: String::new(),
-        size: 0,
-    }))
-}
-
 pub fn check() -> Result<Option<Update>> {
-    let mut command = curl(RELEASES_API, "30");
-    command.args(["--max-filesize", "2097152"]);
-    let result = crate::engine::run(command, &crate::engine::Control::default())?;
-    if result.success {
-        return select_release(
-            &result.stdout,
-            CURRENT_VERSION,
-            crate::platform::os(),
-            architecture(),
-        );
-    }
-    // Anonymous API quota can be shared with other apps on the same network.
-    // The public release feed provides a read-only fallback without credentials.
-    // Without verified asset metadata, offer the release page instead of a download.
-    let mut command = curl(RELEASES_FEED, "30");
+    let mut command = curl(RELEASE_API, "30");
     command.args(["--max-filesize", "2097152"]);
     let result = crate::engine::run(command, &crate::engine::Control::default())?;
     ensure!(result.success, "暂时无法检查更新，请稍后重试或查看版本页面");
-    select_feed(&result.stdout, CURRENT_VERSION)
+    select_release(
+        &result.stdout,
+        CURRENT_VERSION,
+        crate::platform::os(),
+        architecture(),
+    )
 }
 
-fn verify_checksum(path: &Path, text: &str, name: &str) -> Result<()> {
-    let fields: Vec<_> = text.split_whitespace().collect();
-    ensure!(
-        fields.len() == 2
-            && fields[1].trim_start_matches('*') == name
-            && fields[0].len() == 64
-            && fields[0].bytes().all(|b| b.is_ascii_hexdigit()),
-        "更新校验信息无效"
-    );
+fn verify_sha256(path: &Path, expected: &str) -> Result<()> {
+    ensure!(valid_sha256(expected), "更新校验信息无效");
     let mut file = std::fs::File::open(path)?;
     let mut hash = Sha256::new();
     let mut buffer = [0; 65536];
@@ -211,7 +158,7 @@ fn verify_checksum(path: &Path, text: &str, name: &str) -> Result<()> {
         hash.update(&buffer[..n]);
     }
     ensure!(
-        format!("{:x}", hash.finalize()).eq_ignore_ascii_case(fields[0]),
+        format!("{:x}", hash.finalize()).eq_ignore_ascii_case(expected),
         "安装包校验失败，下载文件已丢弃"
     );
     Ok(())
@@ -222,15 +169,14 @@ pub fn download(update: &Update, root: &Path) -> Result<PathBuf> {
         update.size > 0 && update.size <= MAX_DOWNLOAD && !update.asset.is_empty(),
         "请从版本页面下载安装包"
     );
+    ensure!(
+        valid_cdn_url(&update.url, &update.asset) && valid_sha256(&update.sha256),
+        "更新信息无效"
+    );
     let directory = root.join("updates");
     std::fs::create_dir_all(&directory)?;
     let file = tempfile::NamedTempFile::new_in(&directory)?;
-    let base = format!("{REPOSITORY}/releases/download/desktop-v{}", update.version);
-    let mut checksum_command = curl(&format!("{base}/{}.sha256", update.asset), "30");
-    checksum_command.args(["--max-filesize", "1024"]);
-    let checksum = crate::engine::run(checksum_command, &crate::engine::Control::default())?;
-    ensure!(checksum.success, "无法获取安装包校验信息");
-    let mut command = curl(&format!("{base}/{}", update.asset), "600");
+    let mut command = curl(&update.url, "600");
     command
         .arg("--max-filesize")
         .arg(update.size.to_string())
@@ -241,11 +187,7 @@ pub fn download(update: &Update, root: &Path) -> Result<PathBuf> {
         result.success && file.as_file().metadata()?.len() == update.size,
         "安装包下载未完成，请重试"
     );
-    verify_checksum(
-        file.path(),
-        std::str::from_utf8(&checksum.stdout)?,
-        &update.asset,
-    )?;
+    verify_sha256(file.path(), &update.sha256)?;
     // Release builds pin the publishing team. A matching checksum alone is not
     // an authorization to replace or execute application code.
     if let Some(team) = option_env!("IMG_SIGNING_TEAM") {
@@ -283,67 +225,185 @@ pub fn due(root: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn artifact(version: &str, os: &str, arch: &str) -> serde_json::Value {
+        let name = asset_name(version, os, arch);
+        serde_json::json!({
+            "filename": name,
+            "role": "binary",
+            "size_bytes": 100,
+            "sha256": "a".repeat(64),
+            "cdn_url": format!("https://downloads.becomeopc.com/img/v{version}/{name}"),
+            "download_url": format!("https://becomeopc.com/dl/img/latest/{name}")
+        })
+    }
+
+    fn release(version: &str, artifacts: Vec<serde_json::Value>) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "release": {"version": version},
+            "artifacts": artifacts
+        }))
+        .unwrap()
+    }
+
     #[test]
-    fn selects_only_newer_stable_desktop_assets_for_this_architecture() {
-        let release = |version: &str| {
-            serde_json::json!({"tag_name": format!("desktop-v{version}"), "draft": false, "prerelease": false, "assets": [
-                {"name": format!("img-desktop_{version}_macos_arm64.dmg"), "size": 100, "browser_download_url": format!("{REPOSITORY}/releases/download/desktop-v{version}/img-desktop_{version}_macos_arm64.dmg")},
-                {"name": format!("img-desktop_{version}_macos_arm64.dmg.sha256"), "size": 100, "browser_download_url": format!("{REPOSITORY}/releases/download/desktop-v{version}/img-desktop_{version}_macos_arm64.dmg.sha256")}
-            ]})
-        };
-        let bytes = serde_json::to_vec(&vec![
-            release("0.3.0"),
-            release("0.2.0"),
-            release("0.4.0-beta.1"),
-        ])
-        .unwrap();
-        assert_eq!(
-            select_release(&bytes, "0.2.0", "macos", "arm64")
-                .unwrap()
-                .unwrap()
-                .version,
-            "0.3.0"
-        );
-        assert!(
-            select_release(&bytes, "0.3.0", "macos", "arm64")
-                .unwrap()
-                .is_none()
-        );
-        assert!(
-            select_release(&bytes, "0.2.0", "macos", "x86_64")
-                .unwrap()
-                .is_none()
-        );
-        let mut malicious = release("0.3.0");
-        malicious["assets"][0]["browser_download_url"] = "https://evil.test/app.dmg".into();
+    fn selects_only_newer_stable_platform_assets_for_this_device() {
+        for (os, arch) in [
+            ("macos", "arm64"),
+            ("macos", "x86_64"),
+            ("windows", "x86_64"),
+            ("linux", "x86_64"),
+        ] {
+            let bytes = release("0.5.0", vec![artifact("0.5.0", os, arch)]);
+            let update = select_release(&bytes, "0.4.1", os, arch).unwrap().unwrap();
+            assert_eq!(update.version, "0.5.0");
+            assert_eq!(update.asset, asset_name("0.5.0", os, arch));
+            assert_eq!(
+                update.url,
+                format!(
+                    "https://downloads.becomeopc.com/img/v0.5.0/{}",
+                    asset_name("0.5.0", os, arch)
+                )
+            );
+        }
+        let mut alternate_path = artifact("0.5.0", "macos", "arm64");
+        alternate_path["cdn_url"] = format!(
+            "https://downloads.becomeopc.com/img/0.5.0/{}",
+            asset_name("0.5.0", "macos", "arm64")
+        )
+        .into();
         assert!(
             select_release(
-                &serde_json::to_vec(&vec![malicious]).unwrap(),
-                "0.2.0",
+                &release("0.5.0", vec![alternate_path]),
+                "0.4.1",
                 "macos",
                 "arm64"
             )
             .unwrap()
-            .is_none()
+            .is_some()
+        );
+        let bytes = release("0.5.0", vec![artifact("0.5.0", "macos", "arm64")]);
+        assert!(
+            select_release(&bytes, "0.5.0", "macos", "arm64")
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            select_release(&bytes, "0.4.1", "macos", "x86_64")
+                .unwrap()
+                .is_none()
+        );
+        let prerelease = release(
+            "0.6.0-beta.1",
+            vec![artifact("0.6.0-beta.1", "macos", "arm64")],
+        );
+        assert!(
+            select_release(&prerelease, "0.5.0", "macos", "arm64")
+                .unwrap()
+                .is_none()
+        );
+        let older = release("0.4.0", vec![artifact("0.4.0", "macos", "arm64")]);
+        assert!(
+            select_release(&older, "0.4.1", "macos", "arm64")
+                .unwrap()
+                .is_none()
         );
     }
+
     #[test]
-    fn public_feed_fallback_only_offers_matching_stable_desktop_release_pages() {
-        let bytes = br#"<feed><entry><link href="https://github.com/becomeopc/img/releases/tag/desktop-v0.3.0"/></entry><entry><link href="https://github.com/becomeopc/img/releases/tag/v9.0.0"/></entry><entry><link href="https://evil.test/releases/tag/desktop-v8.0.0"/></entry><entry><link href="https://github.com/becomeopc/img/releases/tag/desktop-v1.0.0-beta.1"/></entry></feed>"#;
-        let update = select_feed(bytes, "0.2.0").unwrap().unwrap();
-        assert_eq!(update.version, "0.3.0");
-        assert_eq!(update.size, 0);
-        assert!(select_feed(bytes, "0.3.0").unwrap().is_none());
+    fn rejects_assets_outside_the_platform_origins() {
+        let cases = [
+            (
+                "download_url",
+                "https://github.com/becomeopc/img/releases/download/desktop-v0.5.0/img-desktop_0.5.0_macos_arm64.dmg",
+            ),
+            (
+                "download_url",
+                "https://becomeopc.com.evil.test/dl/img/latest/img-desktop_0.5.0_macos_arm64.dmg",
+            ),
+            (
+                "download_url",
+                "https://becomeopc.com/dl/img/latest/other.dmg",
+            ),
+            (
+                "download_url",
+                "https://becomeopc.com/dl/img/latest/img-desktop_0.5.0_macos_arm64.dmg?download=1",
+            ),
+            (
+                "cdn_url",
+                "https://github.com/becomeopc/img/releases/download/desktop-v0.5.0/img-desktop_0.5.0_macos_arm64.dmg",
+            ),
+            (
+                "cdn_url",
+                "https://downloads.becomeopc.com.evil.test/img/v0.5.0/img-desktop_0.5.0_macos_arm64.dmg",
+            ),
+            (
+                "cdn_url",
+                "http://downloads.becomeopc.com/img/v0.5.0/img-desktop_0.5.0_macos_arm64.dmg",
+            ),
+            (
+                "cdn_url",
+                "https://user@downloads.becomeopc.com/img/v0.5.0/img-desktop_0.5.0_macos_arm64.dmg",
+            ),
+        ];
+        for (field, value) in cases {
+            let mut item = artifact("0.5.0", "macos", "arm64");
+            item[field] = value.into();
+            let bytes = release("0.5.0", vec![item]);
+            assert!(
+                select_release(&bytes, "0.4.1", "macos", "arm64")
+                    .unwrap()
+                    .is_none(),
+                "{field}={value}"
+            );
+        }
     }
+
     #[test]
-    fn rejects_modified_or_mislabeled_downloads() {
+    fn rejects_incomplete_or_invalid_platform_metadata() {
+        let mut pointer = artifact("0.5.0", "macos", "arm64");
+        pointer["role"] = "pointer".into();
+        assert!(
+            select_release(&release("0.5.0", vec![pointer]), "0.4.1", "macos", "arm64")
+                .unwrap()
+                .is_none()
+        );
+
+        for digest in [String::new(), "a".repeat(63), "g".repeat(64)] {
+            let mut item = artifact("0.5.0", "macos", "arm64");
+            item["sha256"] = digest.into();
+            assert!(
+                select_release(&release("0.5.0", vec![item]), "0.4.1", "macos", "arm64")
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        for size in [0, MAX_DOWNLOAD + 1] {
+            let mut item = artifact("0.5.0", "macos", "arm64");
+            item["size_bytes"] = size.into();
+            assert!(
+                select_release(&release("0.5.0", vec![item]), "0.4.1", "macos", "arm64")
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        assert!(
+            select_release(&release("0.5.0", vec![]), "0.4.1", "macos", "arm64")
+                .unwrap()
+                .is_none()
+        );
+        assert!(select_release(b"not json", "0.4.1", "macos", "arm64").is_err());
+    }
+
+    #[test]
+    fn rejects_modified_downloads() {
         let mut file = tempfile::NamedTempFile::new().unwrap();
         file.write_all(b"installer").unwrap();
         let digest = format!("{:x}", Sha256::digest(b"installer"));
-        assert!(verify_checksum(file.path(), &format!("{digest}  app.dmg"), "app.dmg").is_ok());
-        assert!(verify_checksum(file.path(), &format!("{digest}  other.dmg"), "app.dmg").is_err());
+        assert!(verify_sha256(file.path(), &digest).is_ok());
+        assert!(verify_sha256(file.path(), &format!("{:x}", Sha256::digest(b"other"))).is_err());
         file.write_all(b"modified").unwrap();
-        assert!(verify_checksum(file.path(), &format!("{digest}  app.dmg"), "app.dmg").is_err());
+        assert!(verify_sha256(file.path(), &digest).is_err());
     }
 }
 

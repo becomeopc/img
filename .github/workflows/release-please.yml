@@ -1,0 +1,173 @@
+name: Release
+
+# release-please maintains the Release PR (version, CHANGELOG, tag). Merging it
+# creates the tag and then calls the reusable build workflows. A single final job
+# uploads CLI and desktop artifacts together so the platform cuts `latest` once.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  # Requires Settings -> Actions -> General -> "Allow GitHub Actions to create
+  # and approve pull requests". GITHUB_TOKEN-created Release PRs do not trigger
+  # pull_request workflows; run CI manually on the release branch or treat the
+  # post-merge main run as the gate.
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  cli:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      version: ${{ needs.release-please.outputs.version }}
+
+  desktop:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      version: ${{ needs.release-please.outputs.version }}
+    secrets: inherit
+
+  publish:
+    needs: [release-please, cli, desktop]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: refs/tags/${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: img-cli-release
+          path: release-assets
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: img-desktop-release
+          path: release-assets
+      - name: Verify the complete artifact set
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' \
+            checksums.txt \
+            img_darwin_amd64.tar.gz \
+            img_darwin_arm64.tar.gz \
+            img_linux_amd64.tar.gz \
+            img_linux_arm64.tar.gz \
+            img_windows_amd64.zip \
+            "img-desktop_${VERSION}_linux_x86_64.deb" \
+            "img-desktop_${VERSION}_linux_x86_64.deb.sha256" \
+            "img-desktop_${VERSION}_macos_arm64.dmg" \
+            "img-desktop_${VERSION}_macos_arm64.dmg.sha256" \
+            "img-desktop_${VERSION}_macos_arm64.zip" \
+            "img-desktop_${VERSION}_macos_arm64.zip.sha256" \
+            "img-desktop_${VERSION}_macos_x86_64.dmg" \
+            "img-desktop_${VERSION}_macos_x86_64.dmg.sha256" \
+            "img-desktop_${VERSION}_macos_x86_64.zip" \
+            "img-desktop_${VERSION}_macos_x86_64.zip.sha256" \
+            "img-desktop_${VERSION}_windows_x86_64.exe" \
+            "img-desktop_${VERSION}_windows_x86_64.exe.sha256" \
+            "img-desktop_${VERSION}_windows_x86_64.zip" \
+            "img-desktop_${VERSION}_windows_x86_64.zip.sha256" > expected-assets.txt
+          diff -u <(sort expected-assets.txt) <(find release-assets -maxdepth 1 -type f -printf '%f\n' | sort)
+          (cd release-assets && sha256sum -c checksums.txt)
+          for checksum in release-assets/*.sha256; do
+            (cd release-assets && sha256sum -c "$(basename "$checksum")")
+          done
+      - name: Prepare publication verifier
+        run: |
+          cat > verify-release.py <<'PY'
+          import hashlib
+          import json
+          import os
+          import sys
+
+          version, expected_path = sys.argv[1], sys.argv[2]
+          expected = {
+              line.strip()
+              for line in open(expected_path, encoding="utf-8")
+              if line.strip()
+          }
+          with open("latest.json", encoding="utf-8") as handle:
+              payload = json.load(handle)
+          release = payload.get("release") or {}
+          assert release.get("version") == version, (release.get("version"), version)
+          artifacts = payload.get("artifacts") or []
+          names = {artifact.get("filename") for artifact in artifacts}
+          assert names == expected, (sorted(expected - names), sorted(names - expected))
+          for artifact in artifacts:
+              name = artifact["filename"]
+              digest = artifact.get("sha256") or ""
+              assert len(digest) == 64 and all(c in "0123456789abcdefABCDEF" for c in digest), name
+              hasher = hashlib.sha256()
+              with open(os.path.join("release-assets", name), "rb") as handle:
+                  for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                      hasher.update(chunk)
+              assert digest.lower() == hasher.hexdigest(), name
+              assert artifact.get("download_url") == f"https://becomeopc.com/dl/img/latest/{name}", name
+              cdn_url = artifact.get("cdn_url", "")
+              assert cdn_url.startswith("https://downloads.becomeopc.com/img/"), name
+              assert cdn_url.endswith(f"/{name}"), name
+              assert "?" not in cdn_url and "#" not in cdn_url, name
+          print(f"verified {len(artifacts)} artifacts for img {version}")
+          PY
+      - name: Publish through BecomeOPC Release API
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < expected-assets.txt
+          node scripts/publish-release.mjs \
+            --product img \
+            --version "$VERSION" \
+            --channel stable \
+            --source-dir release-assets \
+            --files "$(printf '%s\n' "${files[@]}")" \
+            --latest-files "$(printf '%s\n' "${files[@]}")" \
+            --notes-file CHANGELOG.md
+      - name: Verify the public latest release
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          set -euo pipefail
+          api=https://becomeopc.com/api/v1/releases/public/products/img/latest
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-time 30 -H 'cache-control: no-cache' "$api" -o latest.json \
+              && python3 verify-release.py "$VERSION" expected-assets.txt; then
+              exit 0
+            fi
+            echo "latest release is not visible yet (attempt $attempt/6)" >&2
+            sleep 10
+          done
+          echo "published release did not become visible" >&2
+          cat latest.json || true
+          exit 1

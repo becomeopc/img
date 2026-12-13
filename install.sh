@@ -1,13 +1,14 @@
 #!/bin/sh
 # Install either the standalone Rust CLI or the macOS GUI (including CLI).
 set -eu
-repo=${IMG_REPO:-becomeopc/img}
 version=${IMG_VERSION:-latest}
 product=${IMG_PRODUCT:-cli}
+download_base=${IMG_DOWNLOAD_BASE:-https://becomeopc.com/dl/img/latest}
+release_api=${IMG_RELEASE_API:-https://becomeopc.com/api/v1/releases/public/products/img/latest}
 case "${1:-}" in
   --cli|cli) product=cli ;;
   --gui|gui) product=gui ;;
-  --help|-h) echo 'Usage: install.sh [--cli|--gui]'; echo 'Environment: IMG_VERSION, IMG_INSTALL_DIR, IMG_APP_DIR, IMG_LOCAL_PACKAGE_DIR'; exit 0 ;;
+  --help|-h) echo 'Usage: install.sh [--cli|--gui]'; echo 'Environment: IMG_VERSION (local GUI packages), IMG_INSTALL_DIR, IMG_APP_DIR, IMG_LOCAL_PACKAGE_DIR'; exit 0 ;;
   '') ;;
   *) echo 'Usage: install.sh [--cli|--gui]' >&2; exit 2 ;;
 esac
@@ -39,22 +40,24 @@ fetch_asset() {
 }
 if [ "$product" = cli ]; then
   asset="img_${os}_${arch}.tar.gz"
-  if [ "$version" = latest ]; then base="https://github.com/$repo/releases/latest/download";
-  else version=${version#v}; base="https://github.com/$repo/releases/download/v$version"; fi
+  [ -n "${IMG_LOCAL_PACKAGE_DIR:-}" ] || [ "$version" = latest ] || fail 'version pinning is not supported; the platform serves the latest release'
   checksum=checksums.txt
 else
   version=${version#desktop-v}; version=${version#v}
-  if [ "$version" = latest ]; then
-    [ -z "${IMG_LOCAL_PACKAGE_DIR:-}" ] || fail 'set IMG_VERSION when installing a local GUI package'
-    curl --proto '=https' --proto-redir '=https' -fsSL "https://github.com/$repo/releases.atom" -o "$tmp/releases.atom"
-    version=$(sed -nE 's@.*releases/tag/desktop-v([0-9]+\.[0-9]+\.[0-9]+)".*@\1@p' "$tmp/releases.atom" | head -1)
+  if [ -n "${IMG_LOCAL_PACKAGE_DIR:-}" ]; then
+    printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail 'set IMG_VERSION when installing a local GUI package'
+  elif [ "$version" = latest ]; then
+    curl --proto '=https' --proto-redir '=https' -fsSL "$release_api" -o "$tmp/latest.json"
+    version=$(tr -d '\n' < "$tmp/latest.json" | sed -n 's/.*"release"[[:space:]]*:[[:space:]]*{[^}]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+  else
+    fail 'version pinning is not supported; the platform serves the latest release'
   fi
-  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail 'no stable GUI release found; set IMG_VERSION to a published desktop version'
+  printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail 'no published GUI release found on the img platform'
   if [ "$os" = darwin ]; then asset="img-desktop_${version}_macos_${gui_arch}.zip";
   else asset="img-desktop_${version}_linux_x86_64.deb"; fi
   checksum="$asset.sha256"
-  base="https://github.com/$repo/releases/download/desktop-v$version"
 fi
+base=$download_base
 fetch_asset "$asset"
 fetch_asset "$checksum"
 expected=$(awk -v name="$asset" '$2 == name { print $1 }' "$tmp/$checksum")
