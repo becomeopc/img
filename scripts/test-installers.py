@@ -92,11 +92,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 with tempfile.TemporaryDirectory(prefix='img-rust-installer-') as tmp:
     tmp = Path(tmp)
+    fake_home = tmp / 'home'
+    fake_home.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(('IMG_', 'APERTURE_'))}
     # Installed products must work with no Rust, Go or source checkout on PATH.
     test_path = (os.path.join(os.environ['SystemRoot'], 'System32') + os.pathsep + str(Path(powershell).parent)
                  if system == 'Windows' else '/usr/bin:/bin:/usr/sbin:/sbin')
-    env.update(PATH=test_path, IMG_VERSION=version)
+    env.update(PATH=test_path, IMG_VERSION=version, HOME=str(fake_home))
+    if system == 'Windows':
+        fake_localappdata = tmp / 'localappdata'
+        fake_localappdata.mkdir()
+        env['LOCALAPPDATA'] = str(fake_localappdata)
+    else:
+        env['IMG_BREW_PREFIXES'] = ''
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -161,6 +169,76 @@ with tempfile.TemporaryDirectory(prefix='img-rust-installer-') as tmp:
             run(install_args(product), dict(env, IMG_INSTALL_DIR=str(existing), IMG_APP_DIR=str(tmp / 'Applications'), IMG_LOCAL_PACKAGE_DIR=str(broken)), tmp, success=False)
             assert hashlib.sha256(binary.read_bytes()).hexdigest() == digest
             print(f'tampered {product} archive: rejected for first install and upgrade; existing executable retained')
+        if 'cli' in products:
+            cli_package_dir = ROOT / ('dist/cli/' + target)
+            pinned_bad_dir = tmp / 'pinned-sha-reject'
+            pinned_res = run(
+                install_args('cli'),
+                dict(env, IMG_INSTALL_DIR=str(pinned_bad_dir), IMG_LOCAL_PACKAGE_DIR=str(cli_package_dir), IMG_EXPECTED_SHA256='0' * 64),
+                tmp,
+                success=False,
+            )
+            assert not (pinned_bad_dir / ('img.exe' if system == 'Windows' else 'img')).exists()
+            assert 'checksum verification failed' in (pinned_res.stderr + pinned_res.stdout).lower()
+            if system != 'Windows':
+                # Simulated Homebrew formula conflict: block non-interactively, allow with IMG_INSTALL_FORCE=1.
+                fake_brew = tmp / 'fake-homebrew'
+                (fake_brew / 'bin').mkdir(parents=True)
+                brew_bin = fake_brew / 'bin/brew'
+                brew_bin.write_text('#!/bin/sh\nif [ "${1:-}" = list ]; then echo img; exit 0; fi\nexit 0\n')
+                brew_bin.chmod(0o755)
+                brew_img = fake_brew / 'bin/img'
+                brew_img.write_text('#!/bin/sh\necho "img 0.4.9"\n')
+                brew_img.chmod(0o755)
+                brew_target = tmp / 'brew-conflict-target'
+                brew_env = dict(env, IMG_INSTALL_DIR=str(brew_target), IMG_LOCAL_PACKAGE_DIR=str(cli_package_dir), IMG_BREW_PREFIXES=str(fake_brew))
+                blocked = run(install_args('cli'), brew_env, tmp, success=False)
+                assert 'Homebrew formula' in blocked.stderr and 'img 0.4.9' in blocked.stderr and 'IMG_INSTALL_FORCE=1' in blocked.stderr
+                assert not (brew_target / 'img').exists()
+                forced = run(install_args('cli'), dict(brew_env, IMG_INSTALL_FORCE='1'), tmp)
+                assert (brew_target / 'img').is_file()
+                assert 'Homebrew formula' in forced.stderr
+                # Simulated npm global conflict.
+                fake_npm = tmp / 'fake-npm'
+                (fake_npm / 'bin').mkdir(parents=True)
+                npm_pkg_bin = fake_npm / 'lib/node_modules/@becomeopc/img/bin'
+                npm_pkg_bin.mkdir(parents=True)
+                (npm_pkg_bin / 'img').write_text('#!/bin/sh\necho "img 0.4.8"\n')
+                (npm_pkg_bin / 'img').chmod(0o755)
+                (fake_npm / 'bin/img').symlink_to(npm_pkg_bin / 'img')
+                npm_bin = fake_npm / 'bin/npm'
+                npm_bin.write_text(f'#!/bin/sh\nif [ "${{1:-}}" = prefix ]; then printf "%s\\n" "{fake_npm}"; exit 0; fi\nexit 0\n')
+                npm_bin.chmod(0o755)
+                npm_target = tmp / 'npm-conflict-target'
+                npm_blocked = run(install_args('cli'), dict(env, IMG_INSTALL_DIR=str(npm_target), IMG_LOCAL_PACKAGE_DIR=str(cli_package_dir), IMG_NPM_CMD=str(npm_bin)), tmp, success=False)
+                assert 'npm global' in npm_blocked.stderr and 'img 0.4.8' in npm_blocked.stderr
+                assert not (npm_target / 'img').exists()
+                # Existing ~/.local/bin/img conflict when installing to a different IMG_INSTALL_DIR.
+                local_bin = fake_home / '.local/bin'
+                local_bin.mkdir(parents=True)
+                (local_bin / 'img').write_text('#!/bin/sh\necho "img 0.4.0"\n')
+                (local_bin / 'img').chmod(0o755)
+                other_target = tmp / 'other-dir-target'
+                local_blocked = run(install_args('cli'), dict(env, IMG_INSTALL_DIR=str(other_target), IMG_LOCAL_PACKAGE_DIR=str(cli_package_dir)), tmp, success=False)
+                assert 'img 0.4.0' in local_blocked.stderr and '.local/bin/img' in local_blocked.stderr
+                assert not (other_target / 'img').exists()
+                # Upgrading ~/.local/bin/img in place succeeds without requiring force.
+                in_place = run(install_args('cli'), dict(env, IMG_INSTALL_DIR=str(local_bin), IMG_LOCAL_PACKAGE_DIR=str(cli_package_dir)), tmp)
+                assert 'img 0.4.0' in in_place.stderr and 'upgrading in place' in in_place.stderr
+                assert f'img {version}' in run([str(local_bin / 'img'), 'version'], env, tmp).stdout
+                print('cli: Homebrew, npm global, ~/.local/bin conflict guards, force override, and pinned SHA-256 verified')
+            else:
+                default_bin_dir = fake_localappdata / 'Programs' / 'img'
+                default_bin_dir.mkdir(parents=True)
+                shutil.copyfile(tmp / 'cli command directory' / 'img.exe', default_bin_dir / 'img.exe')
+                other_win_target = tmp / 'win-conflict-target'
+                win_env = dict(env, IMG_INSTALL_DIR=str(other_win_target), IMG_LOCAL_PACKAGE_DIR=str(cli_package_dir))
+                win_blocked = run(install_args('cli'), win_env, tmp, success=False)
+                assert 'IMG_INSTALL_FORCE=1' in (win_blocked.stderr + win_blocked.stdout)
+                assert not (other_win_target / 'img.exe').exists()
+                run(install_args('cli'), dict(win_env, IMG_INSTALL_FORCE='1'), tmp)
+                assert (other_win_target / 'img.exe').is_file()
+                print('cli: Windows existing-install conflict guard, force override, and pinned SHA-256 verified')
     finally:
         server.shutdown()
         server.server_close()
